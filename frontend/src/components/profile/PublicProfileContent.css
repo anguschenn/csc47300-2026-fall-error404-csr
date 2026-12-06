@@ -1,0 +1,5 @@
+.public-profile-meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text, #6b6375);
+}

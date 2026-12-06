@@ -29,7 +29,7 @@ app.include_router(stations_router, prefix="/api/v1/stations", tags=["Stations"]
 app.include_router(subway_lines_router, prefix="/api/v1/subway-lines", tags=["Subway Lines"])
 app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth & Profiles"])
 app.include_router(commute_trips_router, prefix="/api/v1/commute-trips", tags=["SafeCommute"])
-app.include_router(users_router, prefix="/api/v1/users", tags=["Users & Trust"])
+app.include_router(users_router, prefix="/api/v1/users", tags=["Public Profiles & Trust"])
 app.include_router(reports_router, prefix="/api/v1/reports", tags=["Incident Reports"])
 
 @app.get("/api/health", tags=["Health"])

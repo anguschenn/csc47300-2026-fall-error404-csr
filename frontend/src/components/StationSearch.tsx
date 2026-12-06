@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { LINE_COLORS } from '../lib/mta'
-import { LocateIcon, MapPinIcon, SearchIcon } from './icons'
+import { HomeIcon, LocateIcon, MapPinIcon, PencilIcon, PlusIcon, SearchIcon, WorkIcon } from './icons'
 import type { StationComplex } from '../lib/stationComplexes'
 import './StationSearch.css'
 
@@ -13,6 +13,11 @@ export interface PlaceResult {
 
 interface StationSearchProps {
   complexes: StationComplex[]
+  // saved commute stops from the profile, shown before the user types
+  homeStationId?: string | null
+  workStationId?: string | null
+  // opens the profile so Home/Work can be set; omitted when signed out
+  onEditCommute?: () => void
   onPickStation: (complex: StationComplex) => void
   onPickPlace: (place: PlaceResult) => void
 }
@@ -48,9 +53,70 @@ interface IndexedComplex {
 type Option =
   | { kind: 'station'; complex: StationComplex }
   | { kind: 'place'; place: PlaceResult }
+  | { kind: 'saved'; complex: StationComplex; role: CommuteRole }
+  | { kind: 'edit-commute' }
   | { kind: 'locate' }
 
-export function StationSearch({ complexes, onPickStation, onPickPlace }: StationSearchProps) {
+type CommuteRole = 'home' | 'work' | 'home-work'
+
+const COMMUTE_LABELS: Record<CommuteRole, string> = {
+  home: 'Home',
+  work: 'Work',
+  'home-work': 'Home & Work',
+}
+
+// saved ids are GTFS stop ids, but the map groups stops into complexes
+function findComplex(complexes: StationComplex[], id?: string | null): StationComplex | undefined {
+  const key = id?.trim().toLowerCase()
+  if (!key) return undefined
+  return complexes.find(
+    (complex) =>
+      complex.id.toLowerCase() === key ||
+      complex.stops.some((stop) => stop.id.toLowerCase() === key)
+  )
+}
+
+const optionGroup = (option: Option): string => {
+  switch (option.kind) {
+    case 'saved':
+    case 'edit-commute':
+      return 'Your commute'
+    case 'station':
+      return 'Stations'
+    case 'place':
+      return 'Places · nearest stations'
+    case 'locate':
+      return 'Nearby'
+  }
+}
+
+function LineBullets({ lines }: { lines: string[] }) {
+  return (
+    <span className="station-search-lines">
+      {lines.map((line) => (
+        <span
+          key={line}
+          className="station-search-bullet"
+          style={{
+            background: LINE_COLORS[line] ?? '#808183',
+            color: ['N', 'Q', 'R', 'W'].includes(line) ? '#000' : '#fff',
+          }}
+        >
+          {line}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+export function StationSearch({
+  complexes,
+  homeStationId,
+  workStationId,
+  onEditCommute,
+  onPickStation,
+  onPickPlace,
+}: StationSearchProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -131,14 +197,36 @@ export function StationSearch({ complexes, onPickStation, onPickPlace }: Station
     }
   }, [geocodable, placeText])
 
-  const options: Option[] = useMemo(
-    () => [
+  // the stops saved on the profile, so they can be one click from the map
+  const savedOptions = useMemo<Option[]>(() => {
+    const home = findComplex(complexes, homeStationId)
+    const work = findComplex(complexes, workStationId)
+
+    if (home && work && home.id === work.id) {
+      return [{ kind: 'saved', complex: home, role: 'home-work' }]
+    }
+
+    const saved: Option[] = []
+    if (home) saved.push({ kind: 'saved', complex: home, role: 'home' })
+    if (work) saved.push({ kind: 'saved', complex: work, role: 'work' })
+    return saved
+  }, [complexes, homeStationId, workStationId])
+
+  const options: Option[] = useMemo(() => {
+    const typedOptions: Option[] = [
       ...stations.map((complex) => ({ kind: 'station' as const, complex })),
       ...places.map((place) => ({ kind: 'place' as const, place })),
-      ...(query.trim() ? [] : [{ kind: 'locate' as const }]),
-    ],
-    [stations, places, query]
-  )
+    ]
+
+    // quick access only in the untouched field, never mixed with search hits
+    if (query.trim()) return typedOptions
+
+    return [
+      ...savedOptions,
+      ...(onEditCommute ? [{ kind: 'edit-commute' as const }] : []),
+      { kind: 'locate' as const },
+    ]
+  }, [stations, places, query, savedOptions, onEditCommute])
 
   // close when clicking anywhere else
   useEffect(() => {
@@ -171,7 +259,13 @@ export function StationSearch({ complexes, onPickStation, onPickPlace }: Station
       locateMe()
       return
     }
-    if (option.kind === 'station') {
+    if (option.kind === 'edit-commute') {
+      onEditCommute?.()
+    } else if (option.kind === 'saved') {
+      // keep the field empty so the commute shortcuts stay one click away
+      onPickStation(option.complex)
+      setQuery('')
+    } else if (option.kind === 'station') {
       onPickStation(option.complex)
       setQuery(option.complex.name)
     } else {
@@ -199,7 +293,6 @@ export function StationSearch({ complexes, onPickStation, onPickPlace }: Station
 
   const optionId = (i: number) => `${listId}-opt-${i}`
   const showList = open && (options.length > 0 || placesLoading || queryTokens.length > 0)
-  const firstPlace = stations.length
 
   return (
     <div ref={rootRef} className="station-search" role="search">
@@ -232,18 +325,18 @@ export function StationSearch({ complexes, onPickStation, onPickPlace }: Station
       {showList && (
         <ul className="station-search-results" id={listId} role="listbox">
           {options.map((option, i) => {
-            const groupHeader =
-              option.kind === 'station' && i === 0 ? 'Stations'
-              : option.kind === 'place' && i === firstPlace ? 'Places · nearest stations'
-              : null
+            const group = optionGroup(option)
+            const showGroup = i === 0 || optionGroup(options[i - 1]) !== group
             return (
               <li key={i} role="presentation">
-                {groupHeader && <div className="station-search-group">{groupHeader}</div>}
+                {showGroup && <div className="station-search-group">{group}</div>}
                 <div
                   id={optionId(i)}
                   role="option"
                   aria-selected={i === active}
-                  className={`station-search-option${i === active ? ' active' : ''}`}
+                  className={`station-search-option${i === active ? ' active' : ''}${
+                    option.kind === 'edit-commute' ? ' station-search-option-edit' : ''
+                  }`}
                   onPointerEnter={() => setActive(i)}
                   // pointerdown so the input's blur doesn't eat the click
                   onPointerDown={(e) => {
@@ -254,21 +347,34 @@ export function StationSearch({ complexes, onPickStation, onPickPlace }: Station
                   {option.kind === 'station' && (
                     <>
                       <span className="station-search-name">{option.complex.name}</span>
-                      <span className="station-search-lines">
-                        {option.complex.lines.map((l) => (
-                          <span
-                            key={l}
-                            className="station-search-bullet"
-                            style={{
-                              background: LINE_COLORS[l] ?? '#808183',
-                              color: ['N', 'Q', 'R', 'W'].includes(l) ? '#000' : '#fff',
-                            }}
-                          >
-                            {l}
-                          </span>
-                        ))}
-                      </span>
+                      <LineBullets lines={option.complex.lines} />
                     </>
+                  )}
+                  {option.kind === 'saved' && (
+                    <>
+                      <span className="station-search-name station-search-with-icon">
+                        {option.role === 'work' ? (
+                          <WorkIcon className="station-search-option-icon" size={15} />
+                        ) : (
+                          <HomeIcon className="station-search-option-icon" size={15} />
+                        )}
+                        <span className="station-search-role">{COMMUTE_LABELS[option.role]}</span>
+                        <span className="station-search-saved-name">{option.complex.name}</span>
+                      </span>
+                      <LineBullets lines={option.complex.lines} />
+                    </>
+                  )}
+                  {option.kind === 'edit-commute' && (
+                    <span className="station-search-name station-search-with-icon">
+                      {savedOptions.length ? (
+                        <PencilIcon className="station-search-option-icon" size={15} />
+                      ) : (
+                        <PlusIcon className="station-search-option-icon" size={15} />
+                      )}
+                      <span>
+                        {savedOptions.length ? 'Edit home & work' : 'Set home & work stations'}
+                      </span>
+                    </span>
                   )}
                   {option.kind === 'place' && (
                     <span className="station-search-name station-search-with-icon">

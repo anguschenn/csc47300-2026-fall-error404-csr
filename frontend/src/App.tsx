@@ -88,9 +88,10 @@ function App() {
     [navigate]
   )
 
-  // Look up station names for commuter preferences if set
-  const homeStation = stations.find((s) => s.id === profile?.home_station_id)
-  const workStation = stations.find((s) => s.id === profile?.work_station_id)
+  const openProfile = useCallback(() => {
+    if (!user) return
+    navigate(`/profile/${user.id}`, { state: { backgroundLocation: location } })
+  }, [user, navigate, location])
 
   const userDisplayName =
     profile?.display_name ||
@@ -161,51 +162,23 @@ function App() {
         )}
       </nav>
       {isMapPage && (
-        <>
-              {/* Commuter preferences strip when logged in */}
-              {user && (homeStation || workStation) && (
-                <div className="commuter-strip">
-                  {homeStation && (
-                    <span className="commute-tag">
-                      🏠 <strong>Home:</strong> {homeStation.name}
-                      {homeStation.lines?.length ? ` (${homeStation.lines.join(', ')})` : ''}
-                    </span>
-                  )}
-                  {workStation && (
-                    <span className="commute-tag">
-                      💼 <strong>Work:</strong> {workStation.name}
-                      {workStation.lines?.length ? ` (${workStation.lines.join(', ')})` : ''}
-                    </span>
-                  )}
-                  <Link
-                    className="commute-edit-link"
-                    to={`/profile/${user.id}`}
-                    state={{ backgroundLocation: location }}
-                  >
-                    Edit
-                  </Link>
-                </div>
-              )}
+        <div className="status-row">
+          <div className={`status-badge ${status.connected ? 'online' : 'offline'}`}>
+            <span className="dot"></span>
+            <span>
+              <strong>Backend:</strong> {status.loading ? 'Checking...' : status.message}
+            </span>
+          </div>
 
-              <div className="status-row">
-                <div className={`status-badge ${status.connected ? 'online' : 'offline'}`}>
-                  <span className="dot"></span>
-                  <span>
-                    <strong>Backend:</strong> {status.loading ? 'Checking...' : status.message}
-                  </span>
-                </div>
-
-                {status.connected && (
-                  <div className="status-badge info">
-                    <span>
-                      <strong>Subway Stations:</strong>{' '}
-                      {loadingStations ? 'Loading stations...' : `${stations.length} loaded from Supabase`}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-        </>
+          {status.connected && (
+            <div className="status-badge info">
+              <span>
+                <strong>Subway Stations:</strong>{' '}
+                {loadingStations ? 'Loading stations...' : `${stations.length} loaded from Supabase`}
+              </span>
+            </div>
+          )}
+        </div>
       )}
       </MovableMenu>
 
@@ -221,7 +194,15 @@ function App() {
           element={
             <>
               <div className="map-wrapper">
-                <StationMap stations={stations} apiUrl={apiUrl} onStationClick={openStation} searchable />
+                <StationMap
+                  stations={stations}
+                  apiUrl={apiUrl}
+                  onStationClick={openStation}
+                  searchable
+                  homeStationId={profile?.home_station_id}
+                  workStationId={profile?.work_station_id}
+                  onEditCommute={user ? openProfile : undefined}
+                />
               </div>
             </>
           }
