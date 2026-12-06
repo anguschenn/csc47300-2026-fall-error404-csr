@@ -27,6 +27,8 @@
 .sc-card h5 { font-size: .8rem; margin: 1rem 0 .5rem; color: var(--text-h); }
 .sc-members { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: 0 0 1rem; }
 .sc-members li { background: var(--code-bg); border-radius: 20px; padding: .2rem .65rem; font-size: .8rem; overflow-wrap: anywhere; }
+.sc-profile-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+.sc-profile-link:hover { text-decoration-style: solid; }
 .sc-card > button { margin-top: .75rem; }
 .sc-error { border: 1px solid #c74c4c; color: var(--text-h); padding: .85rem; margin-top: 1rem; border-radius: 8px; }
 .sc-notice { min-height: 1.5rem; margin: .6rem 0; color: var(--text-h); font-size: .85rem; }

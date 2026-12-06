@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { commuteService } from '../services/commuteService'
 import type { CommuteTrip, TripStatus } from '../types/commuteTrip'
@@ -27,6 +28,7 @@ const STATUS_LABELS: Record<TripStatus, string> = {
 
 export function SafeCommutePage({ stations }: { stations: Station[] }) {
   const { user, session, profile } = useAuth()
+  const location = useLocation()
   const token = session?.access_token
   const [trips, setTrips] = useState<CommuteTrip[]>([])
   const [loading, setLoading] = useState(true)
@@ -298,14 +300,14 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
             const active = status === 'upcoming' || status === 'meeting_now'
             return (
               <article className="sc-card" key={trip.id}>
-                <div className="sc-card-top"><span>Created by <strong>{trip.creator.display_name}</strong></span>{trip.creator.id === user?.id && <span className="sc-tag">Your trip</span>}</div>
+                <div className="sc-card-top"><span>Created by {trip.creator.id === user?.id ? <strong>{trip.creator.display_name}</strong> : <Link className="sc-profile-link" to={`/profile/${trip.creator.id}`} state={{ backgroundLocation: location }}><strong>{trip.creator.display_name}</strong></Link>}</span>{trip.creator.id === user?.id && <span className="sc-tag">Your trip</span>}</div>
                 <span className={`sc-trip-status sc-trip-status-${status}`}>{STATUS_LABELS[status]}</span>
                 {trip.train_line ? <div className="sc-card-line"><TrainLineBullet line={trip.train_line} /><strong>{trip.train_line} train</strong></div> : <p className="sc-legacy-line">Train line was not specified for this earlier trip.</p>}
                 <h4>{trip.departure_station.name} <span aria-label="to">→</span> {trip.destination_station.name}</h4>
                 <p className="sc-time">Meet <time dateTime={trip.meetup_at}>{meetupTime(trip.meetup_at)}</time> – <time dateTime={trip.meetup_end_at}>{meetupTime(trip.meetup_end_at)}</time></p>
                 <h5>Commute group · {trip.participants.length} {trip.participants.length === 1 ? 'rider' : 'riders'}</h5>
                 {trip.participants.length ? (
-                  <ul className="sc-members">{trip.participants.map((participant) => <li key={participant.id}>{participant.display_name}{participant.id === user?.id ? ' (you)' : ''}</li>)}</ul>
+                  <ul className="sc-members">{trip.participants.map((participant) => <li key={participant.id}>{participant.id === user?.id ? `${participant.display_name} (you)` : <Link className="sc-profile-link" to={`/profile/${participant.id}`} state={{ backgroundLocation: location }}>{participant.display_name}</Link>}</li>)}</ul>
                 ) : <p>No riders have joined yet.</p>}
                 <div className="sc-trip-actions">
                 {active && <button type="button" className={joined ? 'sc-secondary' : 'sc-primary'} disabled={busy !== null} onClick={() => { void toggleMembership(trip, joined) }}>

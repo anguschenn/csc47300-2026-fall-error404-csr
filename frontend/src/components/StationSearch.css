@@ -1,5 +1,6 @@
 /* floating search box over the landing map */
 .station-search {
+  --search-accent: #0039a6;
   position: absolute;
   top: max(1rem, env(safe-area-inset-top));
   right: max(1rem, env(safe-area-inset-right));
@@ -52,7 +53,7 @@
 }
 
 .station-search-option.active .station-search-option-icon {
-  color: #0039a6;
+  color: var(--search-accent);
 }
 
 .station-search input {
@@ -102,6 +103,28 @@
 
 .station-search-option.active {
   background: var(--code-bg, #f1f5f9);
+}
+
+/* saved home/work shortcuts */
+.station-search-role {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--search-accent);
+}
+
+.station-search-saved-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.station-search-option-edit {
+  color: var(--search-accent);
+  font-weight: 600;
 }
 
 .station-search-name {
@@ -216,4 +239,11 @@
   width: 16px;
   height: 16px;
   font-size: 9px;
+}
+
+/* brand blue is too dark on the dark dropdown background */
+@media (prefers-color-scheme: dark) {
+  .station-search {
+    --search-accent: #91b5ff;
+  }
 }

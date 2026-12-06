@@ -31,6 +31,13 @@ class ProfileResponse(BaseModel):
     class Config:
         from_attributes = True
 
+class PublicProfileResponse(BaseModel):
+    # Public whitelist: never expose email, real name, or commute stations.
+    id: UUID
+    display_name: str
+    avatar_url: Optional[str] = None
+    created_at: Optional[datetime] = None
+
 class CurrentUser(BaseModel):
     id: str
     email: Optional[str] = None

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react'
-import { Navigate, useLocation, useNavigate, useParams, type Location } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, type Location } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import type { Station } from '../types/station'
 import { ProfileContent } from './profile/ProfileContent'
+import { PublicProfileContent } from './profile/PublicProfileContent'
 import './ProfileModal.css'
 
 interface ProfileLocationState {
@@ -132,25 +133,17 @@ export function ProfileModalRoute({ stations }: { stations: Station[] }) {
     )
   }
 
-  if (!user) {
-    return <Navigate to="/" replace />
+  // Anyone (signed in or not) can view another rider's public profile.
+  if (!user || userId.toLowerCase() !== user.id.toLowerCase()) {
+    return (
+      <ModalShell onClose={close} titleId={titleId} cardRef={cardRef}>
+        <PublicProfileContent key={userId} userId={userId} titleId={titleId} />
+      </ModalShell>
+    )
   }
 
   // The URL id is only an ownership check. Profile data always comes from the
   // token-scoped AuthContext, never from a by-id request.
-  if (userId.toLowerCase() !== user.id.toLowerCase()) {
-    return (
-      <ModalShell onClose={close} titleId={titleId} cardRef={cardRef}>
-        <h2 className="profile-title" id={titleId}>Profile not available</h2>
-        <p className="profile-modal-status">
-          Profiles are private. You can only view and edit your own profile.
-        </p>
-        <button type="button" className="save-btn profile-retry-btn" onClick={close}>
-          Close
-        </button>
-      </ModalShell>
-    )
-  }
 
   if (!profile) {
     if (profileLoading) {

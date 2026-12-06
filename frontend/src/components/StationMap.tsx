@@ -16,6 +16,10 @@ interface StationMapProps {
   onStationClick?: (station: Station, line?: string) => void
   // show the station / address search box
   searchable?: boolean
+  // saved commute stops, offered as shortcuts before the user types
+  homeStationId?: string | null
+  workStationId?: string | null
+  onEditCommute?: () => void
 }
 
 const ALERTS_REFRESH_MS = 60_000
@@ -44,7 +48,15 @@ const NYC_BOUNDS: L.LatLngBoundsExpression = [
   [40.94, -73.68],
 ]
 
-export function StationMap({ stations, apiUrl, onStationClick, searchable = false }: StationMapProps) {
+export function StationMap({
+  stations,
+  apiUrl,
+  onStationClick,
+  searchable = false,
+  homeStationId,
+  workStationId,
+  onEditCommute,
+}: StationMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const markersLayerRef = useRef<L.LayerGroup | null>(null)
@@ -398,7 +410,14 @@ export function StationMap({ stations, apiUrl, onStationClick, searchable = fals
       <div ref={mapContainerRef} className="station-map-container" />
 
       {searchable && (
-        <StationSearch complexes={complexes} onPickStation={selectComplex} onPickPlace={selectPlace} />
+        <StationSearch
+          complexes={complexes}
+          homeStationId={homeStationId}
+          workStationId={workStationId}
+          onEditCommute={onEditCommute}
+          onPickStation={selectComplex}
+          onPickPlace={selectPlace}
+        />
       )}
 
       {tileError && (
