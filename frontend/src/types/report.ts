@@ -49,15 +49,8 @@ export interface Report {
 // Report data structure used when creating a new report
 export interface ReportCreate {
   station_id: string
-  station_name: string
   line: string | null
   category: ReportCategory
   severity: ReportSeverity
   description: string
-}
-
-export interface ReportAuthor {
-  id: string
-  name: string
-  trust_tier: TrustTierId
 }

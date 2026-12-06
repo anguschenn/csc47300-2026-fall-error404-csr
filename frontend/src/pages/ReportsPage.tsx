@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/useAuth'
 import { reportsService } from '../services/reportsService'
-import { getUserStats } from '../services/trustService'
-import { getTrustSummary } from '../lib/trust'
 import type { Report, ReportCreate } from '../types/report'
 import type { Station } from '../types/station'
 import { ReportCard } from '../components/reports/ReportCard'
@@ -12,8 +10,9 @@ import './ReportsPage.css'
 
 // Display the reports page, which shows a feed of reports and a form to create new reports.
 export function ReportsPage({ stations }: { stations: Station[] }) {
-  const { user, session, profile } = useAuth()
+  const { user, session } = useAuth()
   const viewerId = user?.id ?? null
+  const token = session?.access_token
   const [reports, setReports] = useState<Report[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -30,7 +29,7 @@ export function ReportsPage({ stations }: { stations: Station[] }) {
   useEffect(() => {
     let cancelled = false
     reportsService
-      .list(viewerId ?? undefined)
+      .list(token)
       .then((data) => {
         if (cancelled) return
         setReports(data)
@@ -45,6 +44,7 @@ export function ReportsPage({ stations }: { stations: Station[] }) {
     return () => {
       cancelled = true
     }
+    // Keyed on the viewer, not the token, so a token refresh doesn't reload the feed
   }, [viewerId])
 
   // Keep "x min ago" labels fresh
@@ -58,19 +58,9 @@ export function ReportsPage({ stations }: { stations: Station[] }) {
   )
   // Handle creating a new report and updating the feed with it
   async function handleCreate(input: ReportCreate) {
-    if (!user) throw new Error('Sign in to post a report.')
+    if (!user || !token) throw new Error('Sign in to post a report.')
     setNotice('')
-    const stats = await getUserStats(user.id)
-    const created = await reportsService.create(session?.access_token ?? '', input, {
-      id: user.id,
-      name:
-        profile?.display_name ||
-        profile?.full_name ||
-        user.user_metadata?.full_name ||
-        user.email?.split('@')[0] ||
-        'Commuter',
-      trust_tier: getTrustSummary(stats).tier.id,
-    })
+    const created = await reportsService.create(token, input)
     setReports((prev) => [created, ...prev])
     setNow(Date.now())
     setNotice('Report posted. Thanks for looking out for other riders!')
@@ -78,11 +68,11 @@ export function ReportsPage({ stations }: { stations: Station[] }) {
 
   // Handle toggling the upvote for a report and updating the feed with the new state
   async function handleToggleUpvote(report: Report) {
-    if (!user || busyId) return
+    if (!user || !token || busyId) return
     setBusyId(report.id)
     setError('')
     try {
-      const updated = await reportsService.toggleUpvote(session?.access_token ?? '', report.id, user.id)
+      const updated = await reportsService.toggleUpvote(token, report)
       setReports((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update your upvote.')

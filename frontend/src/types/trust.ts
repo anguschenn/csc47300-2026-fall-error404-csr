@@ -3,16 +3,9 @@ export interface UserStats {
   // Incident feed activity
   reportsSubmitted: number
   upVotesReceived: number
-  reportsFlagged: number
   // SafeCommute post-trip feedback
   tripRatingsPositive: number
   tripRatingsNegative: number
-  // Block & report tool results that moderation upheld against this user
-  upheldSafetyReports: number
-  // Optional identity verification
-  phoneVerified: boolean
-  schoolOrWorkEmailVerified: boolean
-  idVerified: boolean
 }
 
 export const TRUST_TIER_IDS = ['new', 'regular', 'trusted', 'pillar'] as const
@@ -27,9 +20,6 @@ export interface TrustTier {
 }
 
 export const BADGE_IDS = [
-  'phone-verified',
-  'email-verified',
-  'id-verified',
   'first-report',
   'reliable-reporter',
   'helpful-voice',
@@ -47,11 +37,9 @@ export interface Badge {
 }
 
 export interface TrustBreakdown {
-  verification: number
   tripRatings: number
   reporting: number
   accountAge: number
-  penalties: number
 }
 
 export interface TrustSummary {

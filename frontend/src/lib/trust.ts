@@ -10,31 +10,29 @@ import type {
 
 // Community Trust Rating: 0–100 score 
 
-// 4 Categories: Verification, Trip Ratings, Reporting, Account Age
+// 3 Categories: Trip Ratings, Reporting, Account Age (sum to 100)
+// Keep in sync with the server-side copy of this formula.
 export const MAX_POINTS = {
-  verification: 30,
-  tripRatings: 35,
-  reporting: 20,
-  accountAge: 15
-} as const
-
-// Penalties: Safety Reports upheld against the user
-const VERIFICATION_POINTS = {
-  phone: 10,
-  schoolOrWorkEmail: 10,
-  id: 10
+  tripRatings: 45,
+  reporting: 35,
+  accountAge: 20
 } as const
 
 const TRIP_RATINGS_FOR_FULL_CONFIDENCE = 10
 const TRIP_RATING_PRIOR_WEIGHT = 4
 
-const POINTS_PER_REPORT = 1
-const POINTS_PER_UPVOTE = 0.25
-const PENALTY_PER_FLAGGED_REPORT = 4
+// Values are sized for a class-scale demo (a handful of accounts), not production.
+const POINTS_PER_REPORT = 3
+const POINTS_PER_UPVOTE = 1
 
-const DAYS_FOR_FULL_ACCOUNT_AGE = 90
+const DAYS_FOR_FULL_ACCOUNT_AGE = 60
 
-const PENALTY_PER_UPHELD_SAFETY_REPORT = 15
+// Badge thresholds
+const RELIABLE_REPORTER_MIN_REPORTS = 5
+const HELPFUL_VOICE_MIN_UPVOTES = 10
+const SAFE_COMPANION_MIN_RATINGS = 3
+const SAFE_COMPANION_MIN_POSITIVE_RATIO = 1
+const VETERAN_MIN_DAYS = 90
 
 // Ordered by min ascending; 
 export const TIERS: readonly TrustTier[] = [
@@ -45,24 +43,6 @@ export const TIERS: readonly TrustTier[] = [
 ]
 
 export const BADGES: Record<BadgeId, Badge> = {
-  'phone-verified': {
-    id: 'phone-verified',
-    label: 'Phone Verified',
-    description: 'Confirmed a phone number',
-    icon: '📱'
-  },
-  'email-verified': {
-    id: 'email-verified',
-    label: 'School/Work Verified',
-    description: 'Confirmed a school or employer email',
-    icon: '🎓'
-  },
-  'id-verified': {
-    id: 'id-verified',
-    label: 'ID Verified',
-    description: 'Completed government ID verification',
-    icon: '🪪'
-  },
   'first-report': {
     id: 'first-report',
     label: 'First Report',
@@ -72,25 +52,25 @@ export const BADGES: Record<BadgeId, Badge> = {
   'reliable-reporter': {
     id: 'reliable-reporter',
     label: 'Reliable Reporter',
-    description: '10+ reports with fewer than 10% flagged',
+    description: `Submitted ${RELIABLE_REPORTER_MIN_REPORTS}+ station incident reports`,
     icon: '📡'
   },
   'helpful-voice': {
     id: 'helpful-voice',
     label: 'Helpful Voice',
-    description: 'Reports received 50+ upvotes from riders',
+    description: `Reports received ${HELPFUL_VOICE_MIN_UPVOTES}+ upvotes from riders`,
     icon: '👍'
   },
   'safe-companion': {
     id: 'safe-companion',
     label: 'Safe Companion',
-    description: '10+ shared trips rated, 90%+ positive',
+    description: `${SAFE_COMPANION_MIN_RATINGS}+ shared trips rated, all positive`,
     icon: '🤝'
   },
   veteran: {
     id: 'veteran',
     label: 'Veteran Rider',
-    description: 'Member for over a year',
+    description: `Member for ${VETERAN_MIN_DAYS}+ days`,
     icon: '🚇'
   }
 }
@@ -99,13 +79,8 @@ export const EMPTY_STATS: UserStats = {
   accountAgeDays: 0,
   reportsSubmitted: 0,
   upVotesReceived: 0,
-  reportsFlagged: 0,
   tripRatingsPositive: 0,
-  tripRatingsNegative: 0,
-  upheldSafetyReports: 0,
-  phoneVerified: false,
-  schoolOrWorkEmailVerified: false,
-  idVerified: false
+  tripRatingsNegative: 0
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -120,11 +95,6 @@ export function accountAgeDaysFrom(createdAt: string, now: Date = new Date()): n
 }
 
 export function getTrustBreakdown(stats: UserStats): TrustBreakdown {
-  const verification =
-    (stats.phoneVerified ? VERIFICATION_POINTS.phone : 0) +
-    (stats.schoolOrWorkEmailVerified ? VERIFICATION_POINTS.schoolOrWorkEmail : 0) +
-    (stats.idVerified ? VERIFICATION_POINTS.id : 0)
-
   const positive = count(stats.tripRatingsPositive)
   const totalRatings = positive + count(stats.tripRatingsNegative)
   const smoothedRatio =
@@ -134,8 +104,7 @@ export function getTrustBreakdown(stats: UserStats): TrustBreakdown {
 
   const reporting = clamp(
     count(stats.reportsSubmitted) * POINTS_PER_REPORT +
-      count(stats.upVotesReceived) * POINTS_PER_UPVOTE -
-      count(stats.reportsFlagged) * PENALTY_PER_FLAGGED_REPORT,
+      count(stats.upVotesReceived) * POINTS_PER_UPVOTE,
     0,
     MAX_POINTS.reporting
   )
@@ -143,14 +112,12 @@ export function getTrustBreakdown(stats: UserStats): TrustBreakdown {
   const accountAge =
     MAX_POINTS.accountAge * Math.min(1, count(stats.accountAgeDays) / DAYS_FOR_FULL_ACCOUNT_AGE)
 
-  const penalties = count(stats.upheldSafetyReports) * PENALTY_PER_UPHELD_SAFETY_REPORT
-
-  return { verification, tripRatings, reporting, accountAge, penalties }
+  return { tripRatings, reporting, accountAge }
 }
 
 export function computeTrustScore(stats: UserStats): number {
   const b = getTrustBreakdown(stats)
-  const raw = b.verification + b.tripRatings + b.reporting + b.accountAge - b.penalties
+  const raw = b.tripRatings + b.reporting + b.accountAge
   return Math.round(clamp(raw, 0, 100))
 }
 
@@ -186,22 +153,21 @@ export function getTierProgress(score: number): number {
 export function getBadges(stats: UserStats): Badge[] {
   const earned: BadgeId[] = []
 
-  if (stats.phoneVerified) earned.push('phone-verified')
-  if (stats.schoolOrWorkEmailVerified) earned.push('email-verified')
-  if (stats.idVerified) earned.push('id-verified')
-
   const reports = count(stats.reportsSubmitted)
   if (reports >= 1) earned.push('first-report')
-  if (reports >= 10 && count(stats.reportsFlagged) / reports < 0.1) {
-    earned.push('reliable-reporter')
-  }
-  if (count(stats.upVotesReceived) >= 50) earned.push('helpful-voice')
+  if (reports >= RELIABLE_REPORTER_MIN_REPORTS) earned.push('reliable-reporter')
+  if (count(stats.upVotesReceived) >= HELPFUL_VOICE_MIN_UPVOTES) earned.push('helpful-voice')
 
   const positive = count(stats.tripRatingsPositive)
   const totalRatings = positive + count(stats.tripRatingsNegative)
-  if (totalRatings >= 10 && positive / totalRatings >= 0.9) earned.push('safe-companion')
+  if (
+    totalRatings >= SAFE_COMPANION_MIN_RATINGS &&
+    positive / totalRatings >= SAFE_COMPANION_MIN_POSITIVE_RATIO
+  ) {
+    earned.push('safe-companion')
+  }
 
-  if (count(stats.accountAgeDays) >= 365) earned.push('veteran')
+  if (count(stats.accountAgeDays) >= VETERAN_MIN_DAYS) earned.push('veteran')
 
   return earned.map((id) => BADGES[id])
 }

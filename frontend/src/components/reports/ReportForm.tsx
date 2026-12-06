@@ -49,7 +49,6 @@ export function ReportForm({ stations, lines, onSubmit }: ReportFormProps) {
     try {
       await onSubmit({
         station_id: station.id,
-        station_name: station.name,
         line: line || null,
         category,
         severity,
