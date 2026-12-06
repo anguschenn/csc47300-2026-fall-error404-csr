@@ -10,6 +10,7 @@ import { ReportsPage } from './pages/ReportsPage'
 import { ProfileModalRoute } from './components/ProfileModal'
 import { useAuth } from './context/useAuth'
 import type { Station } from './types/station'
+import { stationUrl } from './lib/stationComplexes'
 import './App.css'
 
 interface ConnectionStatus {
@@ -83,7 +84,7 @@ function App() {
   }, [apiUrl])
 
   const openStation = useCallback(
-    (station: Station) => navigate(`/stations/${station.id}`),
+    (station: Station, line?: string) => navigate(stationUrl(station, line)),
     [navigate]
   )
 
@@ -220,7 +221,7 @@ function App() {
           element={
             <>
               <div className="map-wrapper">
-                <StationMap stations={stations} apiUrl={apiUrl} onStationClick={openStation} />
+                <StationMap stations={stations} apiUrl={apiUrl} onStationClick={openStation} searchable />
               </div>
             </>
           }

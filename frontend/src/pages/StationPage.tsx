@@ -1,6 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { LINE_COLORS, fetchAlerts, fetchArrivals, fetchDirectionLabels, type Arrival, type StationAlert } from '../lib/mta'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import {
+  LINE_COLORS,
+  alertsForStops,
+  fetchArrivals,
+  fetchDirectionLabels,
+  fetchServiceAlerts,
+  type Arrival,
+  type StationAlert,
+} from '../lib/mta'
+import { groupStationsByComplex, stationUrl, stopForLine, type StationComplex } from '../lib/stationComplexes'
 import type { Station } from '../types/station'
 import './StationPage.css'
 
@@ -36,9 +45,25 @@ function withRouteBullets(text: string): ReactNode[] {
 
 export function StationPage({ stations }: StationPageProps) {
   const { stationId = '' } = useParams()
+  const [searchParams] = useSearchParams()
   const station = stations.find((s) => s.id === stationId)
+  const complexes = useMemo(() => groupStationsByComplex(stations), [stations])
 
-  if (!station) {
+  // ignore ?line= values this platform doesn't serve and fall back to every line here
+  const requestedLine = searchParams.get('line')?.toUpperCase() ?? null
+  const line = station && requestedLine && station.lines.includes(requestedLine) ? requestedLine : null
+
+  const complex = station ? complexes.find((c) => c.stops.some((s) => s.id === station.id)) : undefined
+  // alerts cover the whole complex so riders see problems on lines they might transfer to
+  const hubStops = useMemo(() => complex?.stops ?? (station ? [station] : []), [complex, station])
+
+  // only fetch feeds and line-wide alerts for the chosen line
+  const scopedStation = useMemo(
+    () => (station && line ? { ...station, lines: [line] } : station),
+    [station, line]
+  )
+
+  if (!station || !scopedStation) {
     return (
       <div className="station-page">
         <Link to="/" className="station-back-link">← Back to map</Link>
@@ -49,11 +74,30 @@ export function StationPage({ stations }: StationPageProps) {
     )
   }
 
-  // remount per station so live state starts fresh
-  return <StationDetails key={station.id} station={station} stations={stations} />
+  // remount per station and line so live state starts fresh
+  return (
+    <StationDetails
+      key={`${station.id}:${line ?? 'all'}`}
+      station={scopedStation}
+      stopName={station.name}
+      line={line}
+      complex={complex}
+      hubStops={hubStops}
+      stations={stations}
+    />
+  )
 }
 
-function StationDetails({ station, stations }: { station: Station; stations: Station[] }) {
+interface StationDetailsProps {
+  station: Station
+  stopName: string
+  line: string | null
+  complex?: StationComplex
+  hubStops: Station[]
+  stations: Station[]
+}
+
+function StationDetails({ station, stopName, line, complex, hubStops, stations }: StationDetailsProps) {
   const [labels, setLabels] = useState({ N: 'Northbound', S: 'Southbound' })
   const [arrivals, setArrivals] = useState<Record<'N' | 'S', Arrival[]> | null>(null)
   const [alerts, setAlerts] = useState<StationAlert[] | null>(null)
@@ -70,19 +114,32 @@ function StationDetails({ station, stations }: { station: Station; stations: Sta
     const load = () => {
       fetchArrivals(station, stations)
         .then((data) => {
-          setArrivals(data)
+          // a platform can serve several lines (B and Q at Atlantic Av), so keep just the picked one
+          setArrivals(
+            line
+              ? { N: data.N.filter((a) => a.route === line), S: data.S.filter((a) => a.route === line) }
+              : data
+          )
           setUpdatedAt(new Date())
           setError(null)
         })
         .catch(() => setError('Live train times are unavailable right now.'))
-      fetchAlerts(station)
-        .then(setAlerts)
+      fetchServiceAlerts()
+        .then((all) => setAlerts(alertsForStops(all, hubStops)))
         .catch(() => setAlerts([]))
     }
     load()
     const timer = setInterval(load, REFRESH_MS)
     return () => clearInterval(timer)
-  }, [station, stations, refreshCount])
+  }, [station, stations, hubStops, line, refreshCount])
+
+  const isHub = Boolean(complex && complex.lines.length > 1)
+  const title = complex && complex.stops.length > 1 ? complex.name : stopName
+
+  // the picked line (or every line on this platform) first, the rest of the hub after
+  const ownAlerts = alerts?.filter((a) => a.lines.some((l) => station.lines.includes(l))) ?? null
+  const transferAlerts = alerts?.filter((a) => !a.lines.some((l) => station.lines.includes(l))) ?? []
+  const otherLines = complex?.lines.filter((l) => !station.lines.includes(l)) ?? []
 
   const minutesAway = (arrivalTime: number) => {
     const minutes = Math.floor((arrivalTime * 1000 - (updatedAt?.getTime() ?? 0)) / 60_000)
@@ -94,12 +151,38 @@ function StationDetails({ station, stations }: { station: Station; stations: Sta
       <Link to="/" className="station-back-link">← Back to map</Link>
 
       <section className="station-hero">
-        <h2 className="station-name">{station.name}</h2>
+        <h2 className="station-name">
+          {line && <RouteBullet route={line} />}
+          {title}
+        </h2>
         <div className="station-meta">
-          {station.lines.map((line) => <RouteBullet key={line} route={line} />)}
+          {!line && station.lines.map((l) => <RouteBullet key={l} route={l} />)}
+          {title !== stopName && <span>{stopName} platform</span>}
           <span>{station.borough}</span>
           {station.ada > 0 && <span className="station-ada">♿ Accessible</span>}
         </div>
+
+        {complex && isHub && (
+          <nav className="line-switcher" aria-label="Lines at this station">
+            <span className="line-switcher-label">Lines here</span>
+            {complex.lines.map((l) => {
+              const stop = stopForLine(complex, l)
+              if (!stop) return null
+              const active = l === line
+              return (
+                <Link
+                  key={l}
+                  to={stationUrl(stop, l)}
+                  className={`line-switcher-link${active ? ' active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  title={`${l} train arrivals`}
+                >
+                  <RouteBullet route={l} />
+                </Link>
+              )
+            })}
+          </nav>
+        )}
       </section>
 
       <section>
@@ -121,7 +204,9 @@ function StationDetails({ station, stations }: { station: Station; stations: Sta
             {(['N', 'S'] as const).map((dir) => (
               <div key={dir} className="direction-card">
                 <h4>{labels[dir]}</h4>
-                {arrivals[dir].length === 0 && <div>No trains scheduled right now.</div>}
+                {arrivals[dir].length === 0 && (
+                  <div>No {line ? `${line} trains` : 'trains'} scheduled right now.</div>
+                )}
                 <ul className="arrival-list">
                   {arrivals[dir].slice(0, MAX_ARRIVALS).map((a) => (
                     <li key={a.tripId} className="arrival-row">
@@ -139,29 +224,57 @@ function StationDetails({ station, stations }: { station: Station; stations: Sta
 
       <section>
         <div className="station-section-header">
-          <h3>Service alerts</h3>
+          <h3>{line ? <>Alerts for the <RouteBullet route={line} small /> train</> : 'Service alerts'}</h3>
         </div>
 
-        {!alerts && <div className="station-empty">Loading alerts…</div>}
-        {alerts?.length === 0 && <div className="station-empty">✓ No active alerts for this station.</div>}
-
-        <ul className="alert-list">
-          {alerts?.map((alert) => (
-            <li key={alert.id} className={`alert-card${alert.stationSpecific ? '' : ' alert-line'}`}>
-              <div className="alert-type">
-                {alert.type ?? 'Alert'} · {alert.stationSpecific ? 'This station' : 'Line-wide'}
-              </div>
-              <p>{withRouteBullets(alert.header)}</p>
-              {alert.description && (
-                <details>
-                  <summary>Details</summary>
-                  <p>{withRouteBullets(alert.description)}</p>
-                </details>
-              )}
-            </li>
-          ))}
-        </ul>
+        {!ownAlerts && <div className="station-empty">Loading alerts…</div>}
+        {ownAlerts?.length === 0 && (
+          <div className="station-empty">
+            ✓ No active alerts for {line ? `the ${line} train` : 'this station'}.
+          </div>
+        )}
+        <AlertList alerts={ownAlerts ?? []} />
       </section>
+
+      {isHub && alerts && otherLines.length > 0 && (
+        <section>
+          <div className="station-section-header">
+            <h3>Transferring? Other lines here</h3>
+            <div className="station-transfer-lines">
+              {otherLines.map((l) => <RouteBullet key={l} route={l} small />)}
+            </div>
+          </div>
+          {transferAlerts.length === 0 && (
+            <div className="station-empty">✓ No active alerts on the other lines at this station.</div>
+          )}
+          <AlertList alerts={transferAlerts} />
+        </section>
+      )}
     </div>
+  )
+}
+
+function AlertList({ alerts }: { alerts: StationAlert[] }) {
+  return (
+    <ul className="alert-list">
+      {alerts.map((alert) => (
+        <li key={alert.id} className={`alert-card ${alert.stationSpecific ? 'alert-station' : 'alert-line'}`}>
+          <div className="alert-body">
+            <div className="alert-type">
+              {alert.lines.map((l) => <RouteBullet key={l} route={l} small />)}
+              <span>{alert.type ?? 'Alert'}</span>
+            </div>
+            <p>{withRouteBullets(alert.header)}</p>
+            {alert.description && (
+              <details>
+                <summary>Details</summary>
+                <p>{withRouteBullets(alert.description)}</p>
+              </details>
+            )}
+          </div>
+          <div className="alert-scope">{alert.stationSpecific ? 'This station' : 'Line-wide'}</div>
+        </li>
+      ))}
+    </ul>
   )
 }

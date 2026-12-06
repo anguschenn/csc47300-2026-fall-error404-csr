@@ -26,8 +26,54 @@
 }
 
 .station-name {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   margin: 0 0 0.6rem;
   color: var(--text-h);
+}
+
+.station-name .route-bullet {
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+}
+
+/* jump between lines at a transfer hub */
+.line-switcher {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.line-switcher-label {
+  margin-right: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.line-switcher-link {
+  display: inline-flex;
+  border-radius: 50%;
+  opacity: 0.55;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.line-switcher-link:hover,
+.line-switcher-link:focus-visible {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.line-switcher-link.active {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--code-bg), 0 0 0 4px var(--text-h);
 }
 
 .station-meta {
@@ -154,15 +200,40 @@
   gap: 0.75rem;
 }
 
+/* 80% alert content, 20% colored scope label */
 .alert-card {
+  display: grid;
+  grid-template-columns: 4fr 1fr;
   border: 1px solid var(--border);
-  border-left: 4px solid #f59e0b;
   border-radius: 10px;
+  overflow: hidden;
+}
+
+.alert-body {
+  min-width: 0;
   padding: 0.75rem 1rem;
 }
 
-.alert-card.alert-line {
-  border-left-color: #94a3b8;
+.alert-scope {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* scope colors: indigo for this station, teal for the whole line */
+.alert-station .alert-scope {
+  background: #4338ca;
+}
+
+.alert-line .alert-scope {
+  background: #0f766e;
 }
 
 .alert-card p {
@@ -172,8 +243,25 @@
 }
 
 .alert-type {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #b45309;
+  color: var(--text);
+}
+
+.alert-type > span:last-child {
+  margin-left: 4px;
+}
+
+.station-transfer-lines {
+  display: flex;
+  gap: 2px;
+}
+
+.station-section-header h3 .route-bullet-small {
+  margin: 0 3px;
 }

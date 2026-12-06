@@ -1,5 +1,6 @@
 import GtfsRealtimeBindings from 'gtfs-realtime-bindings'
 import type { Station } from '../types/station'
+import { sortLines } from './stationComplexes'
 
 // Public MTA feeds (no API key, CORS enabled), fetched straight from the browser
 const FEED_BASE = 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/'
@@ -36,12 +37,24 @@ export interface Arrival {
   arrivalTime: number // unix seconds
 }
 
+// an active alert, parsed once and shared by the map and the station page
+export interface ServiceAlert {
+  id: string
+  type: string | null
+  header: string
+  description: string | null
+  // route/stop pairs from informed_entity; a route with no stop means the whole line
+  entities: { route: string | null; stopId: string | null }[]
+}
+
+// a ServiceAlert as it applies to one station (or station complex)
 export interface StationAlert {
   id: string
   type: string | null
   header: string
   description: string | null
-  stationSpecific: boolean
+  stationSpecific: boolean // names one of the station's platforms, not just a line
+  lines: string[] // which of the station's lines it affects
 }
 
 // realtime route IDs -> the IDs used in Station.lines ('6X' -> '6', 'GS' -> 'S')
@@ -127,37 +140,84 @@ interface RawAlertEntity {
 const englishText = (t?: { translation: { text: string; language: string }[] }) =>
   t?.translation.find((tr) => tr.language === 'en')?.text ?? null
 
-// active alerts that name this station, or apply to a whole line serving it
-export async function fetchAlerts(station: Station): Promise<StationAlert[]> {
-  const res = await fetch(ALERTS_URL)
-  if (!res.ok) throw new Error(`MTA alerts HTTP ${res.status}`)
-  const { entity } = (await res.json()) as { entity: RawAlertEntity[] }
+// realtime stop IDs carry a direction ('235N'); stations are stored by parent ID ('235')
+const parentStopId = (stopId: string) => (/^[A-Z0-9]{3}[NS]$/.test(stopId) ? stopId.slice(0, 3) : stopId)
 
-  const now = Date.now() / 1000
-  const stopIds = [station.id, `${station.id}N`, `${station.id}S`]
-  const alerts: StationAlert[] = []
+const ALERTS_TTL_MS = 30_000
+let alertsCache: { at: number; promise: Promise<ServiceAlert[]> } | null = null
 
-  for (const { id, alert } of entity) {
-    const periods = alert.active_period ?? []
-    const active = !periods.length || periods.some((p) => (p.start ?? 0) <= now && (!p.end || p.end >= now))
-    if (!active) continue
+// every active alert in the system; cached briefly so the map and station page share one request
+export function fetchServiceAlerts(): Promise<ServiceAlert[]> {
+  if (alertsCache && Date.now() - alertsCache.at < ALERTS_TTL_MS) return alertsCache.promise
 
-    const informed = alert.informed_entity ?? []
-    const stationSpecific = informed.some((e) => e.stop_id && stopIds.includes(e.stop_id))
-    const lineWide = informed.some(
-      (e) => !e.stop_id && e.route_id && station.lines.includes(normalizeRoute(e.route_id))
-    )
-    if (!stationSpecific && !lineWide) continue
+  const promise = (async () => {
+    const res = await fetch(ALERTS_URL)
+    if (!res.ok) throw new Error(`MTA alerts HTTP ${res.status}`)
+    const { entity } = (await res.json()) as { entity: RawAlertEntity[] }
+    const now = Date.now() / 1000
 
-    alerts.push({
-      id,
-      type: alert['transit_realtime.mercury_alert']?.alert_type ?? null,
-      header: englishText(alert.header_text) ?? 'Service alert',
-      description: englishText(alert.description_text),
+    return entity
+      .filter(({ alert }) => {
+        const periods = alert.active_period ?? []
+        return !periods.length || periods.some((p) => (p.start ?? 0) <= now && (!p.end || p.end >= now))
+      })
+      .map(({ id, alert }) => ({
+        id,
+        type: alert['transit_realtime.mercury_alert']?.alert_type ?? null,
+        header: englishText(alert.header_text) ?? 'Service alert',
+        description: englishText(alert.description_text),
+        entities: (alert.informed_entity ?? []).map((e) => ({
+          route: e.route_id ? normalizeRoute(e.route_id) : null,
+          stopId: e.stop_id ? parentStopId(e.stop_id) : null,
+        })),
+      }))
+  })()
+
+  alertsCache = { at: Date.now(), promise }
+  // don't keep a failed request around for the whole TTL
+  promise.catch(() => {
+    if (alertsCache?.promise === promise) alertsCache = null
+  })
+  return promise
+}
+
+// alerts touching any of these stops, or any line that serves them. Pass every stop in a
+// complex to get hub-wide alerts (useful for transfers).
+export function alertsForStops(alerts: ServiceAlert[], stops: Station[]): StationAlert[] {
+  const linesAtStop = new Map(stops.map((s) => [s.id, s.lines]))
+  const allLines = new Set(stops.flatMap((s) => s.lines))
+  const result: StationAlert[] = []
+
+  for (const alert of alerts) {
+    const lines = new Set<string>()
+    let stationSpecific = false
+
+    for (const { route, stopId } of alert.entities) {
+      if (stopId) {
+        const servedHere = linesAtStop.get(stopId)
+        if (!servedHere) continue
+        stationSpecific = true
+        if (route) {
+          if (servedHere.includes(route)) lines.add(route)
+        } else {
+          servedHere.forEach((l) => lines.add(l))
+        }
+      } else if (route && allLines.has(route)) {
+        lines.add(route)
+      }
+    }
+
+    if (!stationSpecific && !lines.size) continue
+    result.push({
+      id: alert.id,
+      type: alert.type,
+      header: alert.header,
+      description: alert.description,
       stationSpecific,
+      lines: sortLines([...lines]),
     })
   }
 
   // station-specific alerts first
-  return alerts.sort((a, b) => Number(b.stationSpecific) - Number(a.stationSpecific))
+  return result.sort((a, b) => Number(b.stationSpecific) - Number(a.stationSpecific))
 }

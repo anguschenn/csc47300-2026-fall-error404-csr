@@ -1,0 +1,219 @@
+/* floating search box over the landing map */
+.station-search {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 800;
+  width: min(320px, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: system-ui, sans-serif;
+}
+
+.station-search-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px;
+  background: var(--bg, #fff);
+  background: color-mix(in srgb, var(--bg, #fff) 94%, transparent);
+  box-shadow: 0 6px 20px #0002;
+  backdrop-filter: blur(12px);
+}
+
+.station-search-field:focus-within {
+  border-color: #91b5ff;
+  box-shadow: 0 0 0 3px #91b5ff55, 0 6px 20px #0002;
+}
+
+.station-search-icon {
+  flex-shrink: 0;
+  color: var(--text, #64748b);
+}
+
+.station-search-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.station-search-with-icon > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.station-search-option-icon {
+  flex-shrink: 0;
+  color: var(--text, #64748b);
+}
+
+.station-search-option.active .station-search-option-icon {
+  color: #0039a6;
+}
+
+.station-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-h, #111827);
+  font: inherit;
+  font-size: 14px;
+}
+
+.station-search-results {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: min(360px, 50dvh);
+  overflow-y: auto;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px;
+  background: var(--bg, #fff);
+  box-shadow: 0 8px 24px #0003;
+}
+
+.station-search-group {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text, #64748b);
+}
+
+.station-search-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-h, #111827);
+}
+
+.station-search-option.active {
+  background: var(--code-bg, #f1f5f9);
+}
+
+.station-search-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.station-search-lines {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  max-width: 50%;
+}
+
+.station-search-bullet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.station-search-hint,
+.station-search-error {
+  padding: 8px;
+  font-size: 12px;
+  color: var(--text, #64748b);
+}
+
+.station-search-error {
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+/* the top-centered menu needs the top edge on narrower screens: dock search at the bottom */
+@media (max-width: 1100px) {
+  .station-search {
+    top: auto;
+    bottom: max(1.75rem, env(safe-area-inset-bottom));
+    left: 3.75rem;
+    right: max(0.75rem, env(safe-area-inset-right));
+    width: auto;
+    max-width: 420px;
+    flex-direction: column-reverse;
+  }
+}
+
+/* pin dropped for a searched place */
+.place-pin {
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 2px 2px #0005);
+}
+
+.place-pin svg {
+  display: block;
+}
+
+.nearest-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nearest-station {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.nearest-station:hover,
+.nearest-station:focus-visible {
+  border-color: #0039a6;
+  background: #f8fafc;
+}
+
+.nearest-station-name {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.nearest-station-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.nearest-station-meta .station-badge {
+  width: 16px;
+  height: 16px;
+  font-size: 9px;
+}

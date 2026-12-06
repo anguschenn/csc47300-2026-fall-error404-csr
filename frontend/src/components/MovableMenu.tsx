@@ -1,13 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
+import { MinusIcon, PlusIcon } from './icons'
 
 type Position = { x: number; y: number }
+
+const MINIMIZED_KEY = 'metropulse.menuMinimized'
 
 export function MovableMenu({ overlay, children }: { overlay: boolean; children: ReactNode }) {
   const menuRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
   const [dragging, setDragging] = useState(false)
+  // remembered across visits so the map stays clear for people who prefer it
+  const [minimized, setMinimized] = useState(() => localStorage.getItem(MINIMIZED_KEY) === '1')
+
+  const toggleMinimized = () => {
+    setMinimized((current) => {
+      localStorage.setItem(MINIMIZED_KEY, current ? '0' : '1')
+      return !current
+    })
+  }
+
+  const isMinimized = overlay && minimized
 
   const constrain = (point: Position): Position => {
     const rect = menuRef.current?.getBoundingClientRect()
@@ -71,29 +85,53 @@ export function MovableMenu({ overlay, children }: { overlay: boolean; children:
     setPosition(constrain({ x: rect.left + direction.x * step, y: rect.top + direction.y * step }))
   }
 
+  const positionedStyle = position
+    ? {
+        left: position.x,
+        top: position.y,
+        right: 'auto',
+        marginInline: 0,
+        width: isMinimized ? 'auto' : 'min(640px, calc(100% - 16px))',
+      }
+    : undefined
+
   return (
     <div
       ref={menuRef}
-      className={`app-menu${overlay ? ' app-menu-overlay' : ''}${dragging ? ' menu-dragging' : ''}`}
-      style={overlay && position ? { left: position.x, top: position.y, right: 'auto', marginInline: 0, width: 'min(640px, calc(100% - 16px))' } : undefined}
+      className={`app-menu${overlay ? ' app-menu-overlay' : ''}${isMinimized ? ' app-menu-minimized' : ''}${dragging ? ' menu-dragging' : ''}`}
+      style={overlay ? positionedStyle : undefined}
     >
       {overlay && (
-        <button
-          type="button"
-          className="menu-drag-handle"
-          aria-label="Move menu"
-          title="Drag to move. Use arrow keys when focused; Home resets the position."
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={stopDrag}
-          onPointerCancel={stopDrag}
-          onLostPointerCapture={stopDrag}
-          onKeyDown={moveWithKeyboard}
-        >
-          <span aria-hidden="true">⠿</span> Move menu
-        </button>
+        <div className="menu-toolbar">
+          <button
+            type="button"
+            className="menu-drag-handle"
+            aria-label="Move menu"
+            title="Drag to move. Use arrow keys when focused; Home resets the position."
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={stopDrag}
+            onPointerCancel={stopDrag}
+            onLostPointerCapture={stopDrag}
+            onKeyDown={moveWithKeyboard}
+          >
+            <span aria-hidden="true">⠿</span> {isMinimized ? 'MetroPulse NYC 🚇' : 'Move menu'}
+          </button>
+          <button
+            type="button"
+            className="menu-minimize-btn"
+            aria-expanded={!isMinimized}
+            aria-label={isMinimized ? 'Expand menu' : 'Minimize menu'}
+            title={isMinimized ? 'Expand menu' : 'Minimize menu'}
+            onClick={toggleMinimized}
+          >
+            {isMinimized ? <PlusIcon size={15} /> : <MinusIcon size={15} />}
+          </button>
+        </div>
       )}
-      {children}
+      <div className="menu-content" hidden={isMinimized}>
+        {children}
+      </div>
     </div>
   )
 }
