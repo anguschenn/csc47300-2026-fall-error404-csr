@@ -349,6 +349,16 @@
   font-size: 0.82rem;
 }
 
+.rp-author-link {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.rp-author-link:hover {
+  text-decoration-style: solid;
+}
+
 .rp-upvote {
   border: 1px solid var(--border);
   border-radius: 20px;

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { REPORT_CATEGORY_INFO, type Report } from '../../types/report'
 import { getTierById } from '../../lib/trust'
 import { TrustBadge } from '../TrustBadge'
@@ -23,6 +23,7 @@ function timeAgo(iso: string, now: number) {
 }
 
 export function ReportCard({ report, viewerId, now, busy, onToggleUpvote }: ReportCardProps) {
+  const location = useLocation()
   const category = REPORT_CATEGORY_INFO[report.category]
   const isOwn = viewerId === report.author_id
 
@@ -51,7 +52,15 @@ export function ReportCard({ report, viewerId, now, busy, onToggleUpvote }: Repo
 
       <div className="rp-card-bottom">
         <span className="rp-author">
-          {report.author_name}
+          {isOwn ? report.author_name : (
+            <Link
+              className="rp-author-link"
+              to={`/profile/${report.author_id}`}
+              state={{ backgroundLocation: location }}
+            >
+              {report.author_name}
+            </Link>
+          )}
           <TrustBadge tier={getTierById(report.author_trust_tier)} size="sm" />
         </span>
         <button

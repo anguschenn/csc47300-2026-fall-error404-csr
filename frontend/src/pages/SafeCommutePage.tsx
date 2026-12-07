@@ -24,6 +24,17 @@ function inputTime(value: string) {
   return local.toISOString().slice(0, 16)
 }
 
+// Default the meetup window so riders can publish without touching the time
+// fields: start 10 minutes from now, end 15 minutes after the start.
+const DEFAULT_LEAD_MINUTES = 10
+const DEFAULT_WINDOW_MINUTES = 15
+
+function defaultTripWindow() {
+  const start = new Date(Date.now() + DEFAULT_LEAD_MINUTES * 60_000)
+  const end = new Date(start.getTime() + DEFAULT_WINDOW_MINUTES * 60_000)
+  return { meetup: inputTime(start.toISOString()), meetupEnd: inputTime(end.toISOString()) }
+}
+
 const STATUS_LABELS: Record<TripStatus, string> = {
   upcoming: 'Upcoming', meeting_now: 'Meeting now', completed: 'Completed', cancelled: 'Cancelled',
 }
@@ -126,8 +137,9 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
   const formSection = useRef<HTMLElement>(null)
   const [departure, setDeparture] = useState('')
   const [destination, setDestination] = useState('')
-  const [meetup, setMeetup] = useState('')
-  const [meetupEnd, setMeetupEnd] = useState('')
+  const [initialWindow] = useState(defaultTripWindow)
+  const [meetup, setMeetup] = useState(initialWindow.meetup)
+  const [meetupEnd, setMeetupEnd] = useState(initialWindow.meetupEnd)
   const generation = useRef(0)
   const mutating = useRef(false)
   const invalidateRequests = useCallback(() => { generation.current++ }, [])
@@ -193,8 +205,9 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
     setTrainLine('')
     setDeparture('')
     setDestination('')
-    setMeetup('')
-    setMeetupEnd('')
+    const defaults = defaultTripWindow()
+    setMeetup(defaults.meetup)
+    setMeetupEnd(defaults.meetupEnd)
   }
 
   function editTrip(trip: CommuteTrip) {
