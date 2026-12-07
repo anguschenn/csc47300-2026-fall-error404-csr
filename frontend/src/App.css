@@ -174,12 +174,46 @@
 
 .app-menu { width: 100%; }
 
-/* The landing map extends behind the floating menu to every viewport edge. */
+/* The map extends behind the floating menu to every viewport edge. */
 #root:has(.map-landing) { width: 100%; max-width: none; height: 100dvh; min-height: 0; border: 0; }
 .container.map-landing { position: fixed; inset: 0; width: 100%; height: 100dvh; min-height: 0; max-width: none; margin: 0; padding: 0; overflow: hidden; }
 .map-landing > .map-wrapper { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; z-index: 0; isolation: isolate; }
 .map-landing .station-map-container { min-height: 0; border-radius: 0; }
-.app-menu-overlay { position: absolute; top: max(1rem, env(safe-area-inset-top)); left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right)); width: auto; max-width: 640px; margin-inline: auto; max-height: calc(100dvh - 6rem); overflow-y: auto; padding: .85rem 1rem; box-sizing: border-box; background: var(--bg); background: color-mix(in srgb, var(--bg) 94%, transparent); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 8px 30px #0003; backdrop-filter: blur(12px); z-index: 1000; }
+.app-menu-overlay {
+  --app-menu-edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --app-menu-right-gap: var(--app-menu-edge);
+  --app-menu-left: max(var(--app-menu-edge), calc(50% - 320px));
+  --app-menu-top: max(1rem, env(safe-area-inset-top));
+  --app-menu-width: 640px;
+  --app-menu-height-limit: 84dvh;
+  --app-menu-bottom-gap: 8px;
+  --app-menu-panel-bottom: 28px;
+  position: absolute;
+  top: var(--app-menu-top);
+  left: var(--app-menu-left);
+  display: flex;
+  flex-direction: column;
+  width: min(var(--app-menu-width), calc(100% - var(--app-menu-left) - var(--app-menu-right-gap)));
+  max-height: min(var(--app-menu-height-limit), calc(100dvh - var(--app-menu-top) - var(--app-menu-bottom-gap)));
+  overflow: hidden;
+  padding: .85rem 1rem;
+  box-sizing: border-box;
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 8px 30px #0003;
+  backdrop-filter: blur(12px);
+  z-index: 1000;
+}
+.app-menu-overlay.app-menu-panel-open:not(.app-menu-minimized) {
+  --app-menu-left: var(--app-menu-edge);
+  --app-menu-width: 100%;
+  --app-menu-height-limit: 100dvh;
+  --app-menu-bottom-gap: max(var(--app-menu-edge), env(safe-area-inset-bottom));
+  height: calc(100dvh - var(--app-menu-top) - var(--app-menu-bottom-gap));
+  padding-bottom: var(--app-menu-panel-bottom);
+}
 .app-menu-overlay .app-header { margin-bottom: .65rem; gap: .65rem; }
 .menu-drag-handle { display: flex; align-items: center; justify-content: center; gap: .3rem; width: 100%; margin: -.25rem 0 .4rem; padding: .15rem; border: 0; border-radius: 5px; background: transparent; color: var(--text); font: inherit; font-size: .7rem; cursor: grab; touch-action: none; user-select: none; }
 .menu-drag-handle:hover { background: var(--code-bg); color: var(--text-h); }
@@ -194,8 +228,20 @@
 .menu-minimize-btn:focus-visible { outline: 2px solid #91b5ff; outline-offset: 2px; }
 .menu-content { display: contents; }
 .menu-content[hidden] { display: none; }
+.app-menu-overlay .menu-content:not([hidden]) { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.app-menu-overlay .menu-toolbar, .app-menu-overlay .menu-content > :not(.menu-panel) { flex: none; }
+.menu-panel { container: menu-panel / inline-size; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-inline: .2rem; margin-inline: -.2rem; }
+.menu-panel .sc-layout, .menu-panel .rp-layout, .menu-panel .sc-chat-grid { grid-template-columns: minmax(0, 1fr); }
+@container menu-panel (min-width: 560px) {
+  .menu-panel .sc-layout, .menu-panel .rp-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; }
+  .menu-panel .sc-chat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.menu-resize-handle { position: absolute; right: .3rem; bottom: .15rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 0; border-radius: 5px; padding: 0; background: transparent; color: var(--text); cursor: nwse-resize; touch-action: none; }
+.menu-resize-handle::after { content: ''; width: .75rem; height: .75rem; background: repeating-linear-gradient(135deg, transparent 0 3px, currentColor 3px 5px); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.menu-resize-handle:hover { background: var(--code-bg); color: var(--text-h); }
+.menu-resize-handle:focus-visible { outline: 2px solid #91b5ff; outline-offset: 2px; }
 /* minimized: just the draggable title pill */
-.app-menu-overlay.app-menu-minimized { right: auto; width: auto; margin-inline: 0; padding: .35rem .5rem; overflow: visible; }
+.app-menu-overlay.app-menu-minimized { --app-menu-left: var(--app-menu-edge); width: auto; padding: .35rem .5rem; overflow: visible; }
 .app-menu-minimized .menu-toolbar { margin: 0; }
 .app-menu-minimized .menu-drag-handle { font-size: .85rem; font-weight: 600; color: var(--text-h); padding: .25rem .5rem; }
 .app-menu-overlay .title-row h1 { font-size: 1.65rem; line-height: 1.2; }
@@ -215,7 +261,7 @@
 }
 
 @media (max-width: 640px) {
-  .app-menu-overlay { top: max(.5rem, env(safe-area-inset-top)); left: max(.5rem, env(safe-area-inset-left)); right: max(.5rem, env(safe-area-inset-right)); padding: .8rem; border-radius: 12px; }
+  .app-menu-overlay { --app-menu-edge: max(.5rem, env(safe-area-inset-left), env(safe-area-inset-right)); --app-menu-top: max(.5rem, env(safe-area-inset-top)); padding: .8rem; border-radius: 12px; }
   .app-menu-overlay .app-header { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; gap: .6rem; }
   .app-menu-overlay .brand-block { min-width: 0; text-align: left; }
   .app-menu-overlay .title-row h1 { font-size: clamp(1.15rem, 5vw, 1.65rem); line-height: 1.2; }

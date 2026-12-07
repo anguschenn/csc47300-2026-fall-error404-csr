@@ -83,8 +83,7 @@ export function StationMap({
       zoomControl: false,
     })
 
-    // Keep zoom controls accessible below the menu overlay on the landing map.
-    L.control.zoom({ position: 'bottomleft' }).addTo(map)
+    L.control.zoom({ position: 'bottomright' }).addTo(map)
 
     const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution:

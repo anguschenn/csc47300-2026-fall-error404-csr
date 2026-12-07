@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Routes, Route, useNavigate, useLocation, matchPath, Link, Navigate, type Location } from 'react-router-dom'
 import { RequireAuth } from './components/RequireAuth'
 import { SafeCommutePage } from './pages/SafeCommutePage'
@@ -36,9 +36,9 @@ function App() {
   const routeLocation = backgroundLocation ?? location
   const isSafeCommutePage = Boolean(matchPath('/safe-commute', routeLocation.pathname)
     || matchPath('/safe-commute/chats/:tripId', routeLocation.pathname))
-  const isMapPage = !matchPath('/reports', routeLocation.pathname)
-    && !isSafeCommutePage
-    && !matchPath('/stations/:stationId', routeLocation.pathname)
+  const hasWorkspacePanel = isSafeCommutePage || Boolean(matchPath('/reports', routeLocation.pathname))
+  const isMapWorkspace = !matchPath('/stations/:stationId', routeLocation.pathname)
+  const stationNavigateRef = useRef(navigate)
 
   const [status, setStatus] = useState<ConnectionStatus>({
     loading: true,
@@ -85,10 +85,13 @@ function App() {
       })
   }, [apiUrl])
 
-  const openStation = useCallback(
-    (station: Station, line?: string) => navigate(stationUrl(station, line)),
-    [navigate]
-  )
+  useEffect(() => {
+    stationNavigateRef.current = navigate
+  }, [navigate])
+
+  const openStation = useCallback((station: Station, line?: string) => {
+    stationNavigateRef.current(stationUrl(station, line))
+  }, [])
 
   const openProfile = useCallback(() => {
     if (!user) return
@@ -102,9 +105,37 @@ function App() {
     user?.email?.split('@')[0] ||
     'Commuter'
 
+  const menuPanel = isMapWorkspace ? (
+    <Routes location={routeLocation}>
+      <Route path="/reports" element={<ReportsPage stations={stations} />} />
+      <Route path="/safe-commute" element={
+        <RequireAuth><SafeCommutePage key={user?.id} stations={stations} /></RequireAuth>
+      } />
+      <Route path="/safe-commute/chats/:tripId" element={
+        <RequireAuth><SafeCommutePage key={user?.id} stations={stations} /></RequireAuth>
+      } />
+      <Route path="*" element={
+        <div className="status-row">
+          <div className={`status-badge ${status.connected ? 'online' : 'offline'}`}>
+            <span className="dot"></span>
+            <span><strong>Backend:</strong> {status.loading ? 'Checking...' : status.message}</span>
+          </div>
+          {status.connected && (
+            <div className="status-badge info">
+              <span>
+                <strong>Subway Stations:</strong>{' '}
+                {loadingStations ? 'Loading stations...' : `${stations.length} loaded from Supabase`}
+              </span>
+            </div>
+          )}
+        </div>
+      } />
+    </Routes>
+  ) : undefined
+
   return (
-    <div className={`container${isMapPage ? ' map-landing' : ''}`}>
-      <MovableMenu overlay={isMapPage}>
+    <div className={`container${isMapWorkspace ? ' map-landing' : ''}`}>
+      <MovableMenu overlay={isMapWorkspace} expandedPanel={hasWorkspacePanel} panel={menuPanel} panelKey={routeLocation.pathname}>
       <header className="app-header">
         <div className="brand-block">
           <div className="title-row">
@@ -163,56 +194,25 @@ function App() {
           </Link>
         )}
       </nav>
-      {isMapPage && (
-        <div className="status-row">
-          <div className={`status-badge ${status.connected ? 'online' : 'offline'}`}>
-            <span className="dot"></span>
-            <span>
-              <strong>Backend:</strong> {status.loading ? 'Checking...' : status.message}
-            </span>
-          </div>
-
-          {status.connected && (
-            <div className="status-badge info">
-              <span>
-                <strong>Subway Stations:</strong>{' '}
-                {loadingStations ? 'Loading stations...' : `${stations.length} loaded from Supabase`}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
       </MovableMenu>
 
-      {/* Background pages stay mounted while the profile modal is open. */}
-      <Routes location={routeLocation}>
-        <Route path="/safe-commute" element={
-          <RequireAuth><SafeCommutePage key={user?.id} stations={stations} /></RequireAuth>
-        } />
-        <Route path="/safe-commute/chats/:tripId" element={
-          <RequireAuth><SafeCommutePage key={user?.id} stations={stations} /></RequireAuth>
-        } />
-        <Route path="/stations/:stationId" element={<StationPage stations={stations} />} />
-        <Route path="/reports" element={<ReportsPage stations={stations} />} />
-        <Route
-          path="*"
-          element={
-            <>
-              <div className="map-wrapper">
-                <StationMap
-                  stations={stations}
-                  apiUrl={apiUrl}
-                  onStationClick={openStation}
-                  searchable
-                  homeStationId={profile?.home_station_id}
-                  workStationId={profile?.work_station_id}
-                  onEditCommute={user ? openProfile : undefined}
-                />
-              </div>
-            </>
-          }
-        />
-      </Routes>
+      {isMapWorkspace ? (
+        <div className="map-wrapper">
+          <StationMap
+            stations={stations}
+            apiUrl={apiUrl}
+            onStationClick={openStation}
+            searchable
+            homeStationId={profile?.home_station_id}
+            workStationId={profile?.work_station_id}
+            onEditCommute={user ? openProfile : undefined}
+          />
+        </div>
+      ) : (
+        <Routes location={routeLocation}>
+          <Route path="/stations/:stationId" element={<StationPage stations={stations} />} />
+        </Routes>
+      )}
 
       {/* The modal always follows the real location, never the background one. */}
       <Routes>
