@@ -52,3 +52,23 @@ class CommuteTripResponse(BaseModel):
     cancelled_at: datetime | None = None
     status: Literal["upcoming", "meeting_now", "completed", "cancelled"]
     participants: list[CommutePerson]
+
+
+class CommuteMessageCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    body: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("body")
+    @classmethod
+    def validate_body(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Message contains an unsupported character.")
+        return value
+
+
+class CommuteMessageResponse(BaseModel):
+    id: UUID
+    author: CommutePerson
+    body: str
+    created_at: datetime

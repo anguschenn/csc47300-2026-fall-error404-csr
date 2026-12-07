@@ -34,8 +34,10 @@ function App() {
   const location = useLocation()
   const backgroundLocation = (location.state as { backgroundLocation?: Location } | null)?.backgroundLocation
   const routeLocation = backgroundLocation ?? location
+  const isSafeCommutePage = Boolean(matchPath('/safe-commute', routeLocation.pathname)
+    || matchPath('/safe-commute/chats/:tripId', routeLocation.pathname))
   const isMapPage = !matchPath('/reports', routeLocation.pathname)
-    && !matchPath('/safe-commute', routeLocation.pathname)
+    && !isSafeCommutePage
     && !matchPath('/stations/:stationId', routeLocation.pathname)
 
   const [status, setStatus] = useState<ConnectionStatus>({
@@ -154,8 +156,8 @@ function App() {
         {user && (
           <Link
             to="/safe-commute"
-            className={routeLocation.pathname === '/safe-commute' ? 'active' : undefined}
-            aria-current={routeLocation.pathname === '/safe-commute' ? 'page' : undefined}
+            className={isSafeCommutePage ? 'active' : undefined}
+            aria-current={isSafeCommutePage ? 'page' : undefined}
           >
             SafeCommute
           </Link>
@@ -185,6 +187,9 @@ function App() {
       {/* Background pages stay mounted while the profile modal is open. */}
       <Routes location={routeLocation}>
         <Route path="/safe-commute" element={
+          <RequireAuth><SafeCommutePage key={user?.id} stations={stations} /></RequireAuth>
+        } />
+        <Route path="/safe-commute/chats/:tripId" element={
           <RequireAuth><SafeCommutePage key={user?.id} stations={stations} /></RequireAuth>
         } />
         <Route path="/stations/:stationId" element={<StationPage stations={stations} />} />

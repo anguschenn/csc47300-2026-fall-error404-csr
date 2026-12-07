@@ -1,15 +1,15 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models.commute_trip import CommuteTrip, CommuteTripMember
+from app.models.commute_trip import CommuteTrip, CommuteTripMember, CommuteTripMessage
 from app.models.profile import Profile
 from app.models.station import Station
-from app.schemas.commute_trip import CommuteTripCreate, CommuteTripResponse
+from app.schemas.commute_trip import CommuteMessageCreate, CommuteMessageResponse, CommuteTripCreate, CommuteTripResponse
 from app.schemas.profile import CurrentUser
 
 router = APIRouter()
@@ -195,3 +195,57 @@ def leave_trip(
     confirm_cancellation: bool = True,
 ):
     return change_membership(trip_id, current_user, db, joining=False, confirm_cancellation=confirm_cancellation)
+
+
+def chat_trip(trip_id, user_id, db, writing=False):
+    # Coordinate with membership changes so a concurrent leave cannot bypass the access check.
+    trip = db.get(CommuteTrip, trip_id, with_for_update={"read": not writing})
+    if not trip:
+        raise HTTPException(404, "Trip not found.")
+    if not db.get(CommuteTripMember, (trip_id, user_id)):
+        raise HTTPException(403, "Only current riders can access this group chat.")
+    return trip
+
+
+def message_response(message):
+    return {
+        "id": message.id,
+        "author": {"id": message.author.id, "display_name": message.author.display_name or "Commuter"},
+        "body": message.body,
+        "created_at": message.created_at,
+    }
+
+
+@router.get("/{trip_id}/messages", response_model=list[CommuteMessageResponse])
+def list_messages(
+    trip_id: UUID,
+    response: Response,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    chat_trip(trip_id, UUID(current_user.id), db)
+    messages = db.query(CommuteTripMessage).options(
+        selectinload(CommuteTripMessage.author),
+    ).filter_by(trip_id=trip_id).order_by(CommuteTripMessage.created_at, CommuteTripMessage.id).all()
+    response.headers["Cache-Control"] = "no-store"
+    return [message_response(message) for message in messages]
+
+
+@router.post("/{trip_id}/messages", response_model=CommuteMessageResponse, status_code=201)
+def send_message(
+    trip_id: UUID,
+    data: CommuteMessageCreate,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user_id = UUID(current_user.id)
+    trip = chat_trip(trip_id, user_id, db, writing=True)
+    now = datetime.now(timezone.utc)
+    if trip_status(trip, now) in {"completed", "cancelled"}:
+        raise HTTPException(409, "This group chat is read-only.")
+    message = CommuteTripMessage(trip_id=trip_id, author_id=user_id, body=data.body, created_at=now)
+    db.add(message)
+    db.flush()
+    result = message_response(message)
+    db.commit()
+    return result

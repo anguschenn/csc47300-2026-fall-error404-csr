@@ -13,18 +13,6 @@
   margin-bottom: 1.25rem;
 }
 
-.rp-heading h2 {
-  font-size: 2rem;
-  margin: 0.4rem 0;
-}
-
-.rp-eyebrow {
-  font-size: 0.7rem;
-  letter-spacing: 0.15em;
-  color: var(--text);
-  font-weight: 700;
-}
-
 .rp-subtitle {
   font-size: 0.9rem;
   margin: 0 0 0.5rem;

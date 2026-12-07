@@ -4,14 +4,14 @@ from sqlalchemy import text
 from app.database import engine
 from app.models.profile import Profile  # Register existing foreign-key targets.
 from app.models.station import Station
-from app.models.commute_trip import CommuteTrip, CommuteTripMember
+from app.models.commute_trip import CommuteTrip, CommuteTripMember, CommuteTripMessage
 
 
 def setup_safe_commute():
-    # Only create the two new tables; existing tables and data are untouched.
     with engine.begin() as connection:
         CommuteTrip.__table__.create(connection, checkfirst=True)
         CommuteTripMember.__table__.create(connection, checkfirst=True)
+        CommuteTripMessage.__table__.create(connection, checkfirst=True)
         # Add line selection to existing installations without changing published trips.
         connection.execute(text("ALTER TABLE commute_trips ADD COLUMN IF NOT EXISTS train_line VARCHAR(16)"))
         connection.execute(text("ALTER TABLE commute_trips ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ"))
@@ -19,6 +19,7 @@ def setup_safe_commute():
         # No direct Supabase anon/authenticated access policies are granted.
         connection.execute(text("ALTER TABLE commute_trips ENABLE ROW LEVEL SECURITY"))
         connection.execute(text("ALTER TABLE commute_trip_members ENABLE ROW LEVEL SECURITY"))
+        connection.execute(text("ALTER TABLE commute_trip_messages ENABLE ROW LEVEL SECURITY"))
     print("SafeCommute tables are ready.")
 
 

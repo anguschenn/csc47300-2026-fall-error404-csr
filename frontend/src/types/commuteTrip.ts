@@ -18,6 +18,13 @@ export interface CommuteTrip {
 
 export type TripStatus = 'upcoming' | 'meeting_now' | 'completed' | 'cancelled'
 
+export interface CommuteMessage {
+  id: string
+  author: { id: string; display_name: string }
+  body: string
+  created_at: string
+}
+
 export interface CommuteTripCreate {
   train_line: string
   departure_station_id: string

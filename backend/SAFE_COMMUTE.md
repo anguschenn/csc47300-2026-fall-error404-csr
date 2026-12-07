@@ -10,7 +10,7 @@ From the `backend` directory, with the existing `.env` configured, run once:
 .\venv\Scripts\python.exe -m app.scripts.setup_safe_commute
 ```
 
-This creates only `commute_trips` and `commute_trip_members`. Existing `stations`
+This creates `commute_trips`, `commute_trip_members`, and `commute_trip_messages`. Existing `stations`
 and `profiles` tables must already exist. Repeating the command is safe; it does
 not delete or recreate existing tables. Row level security blocks direct access
 through Supabase's public client. Use the backend's existing privileged database
@@ -54,10 +54,11 @@ seconds and offers a manual refresh button. Status tabs divide trips into:
 - **Completed:** the window has ended.
 - **Cancelled:** the creator cancelled the trip or the last rider left. This status takes priority over the meetup window.
 
-The filter box combines status, train line, departure station, and **My trips**.
-My trips includes trips the current user created or joined, even when the creator
-has left their own trip. Line and departure options come from the trips in the
-selected status and ownership scope. Completed and cancelled records are retained.
+The filter box combines status, train line, station search, and **My trips**.
+Search matches departure and destination station names or IDs. My trips includes
+trips the current user created or joined, even when the creator has left their
+own trip. Line options come from the trips in the selected status and ownership
+scope. Completed and cancelled records are retained.
 
 Creators can edit upcoming trips using **Edit trip**, which fills the existing
 form. Changes preserve all participants. Creators can cancel upcoming or meeting
@@ -66,6 +67,12 @@ Riders confirm before leaving, with a separate warning for the final rider. When
 that rider leaves, the trip automatically moves to Cancelled with zero riders.
 Both kinds of cancellation close joining and leaving. Completed trips cannot be
 edited or cancelled.
+
+Current riders can select an Upcoming or Meeting now trip card in **Chats** to
+open its conversation page. Riders who join later see the full conversation. The open
+chat refreshes every five seconds. Leaving removes chat access. Completed and
+cancelled trips no longer appear in **Chats**. On an existing installation, rerun
+the setup command above before using chat to create its table and enable RLS.
 The API enforces creator ownership for both operations. No notification messages
 are sent; other riders see changes when their feed refreshes.
 
@@ -75,7 +82,7 @@ list updates and the button switches between Join trip and Leave trip. Sign out
 and confirm the tab disappears and `/safe-commute` redirects to the map.
 
 Also verify that My trips includes both created and joined trips, and that train
-line and departure-station filters work together. As the creator, edit an upcoming
+line and station search work together. As the creator, edit an upcoming
 trip and confirm its participants remain listed. Cancel a trip and confirm it
 moves to Cancelled and no longer allows joining or leaving. As another user,
 confirm Edit trip and Cancel trip are unavailable. Check that trips move from

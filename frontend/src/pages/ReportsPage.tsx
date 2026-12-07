@@ -84,10 +84,7 @@ export function ReportsPage({ stations }: { stations: Station[] }) {
   return (
     <div className="reports-page">
       <div className="rp-heading">
-        <div>
-          <span className="rp-eyebrow">COMMUNITY REPORTS</span>
-          <h2>Station Reports</h2>
-        </div>
+        <h2 className="page-title">Station Reports</h2>
         <p className="rp-subtitle">Live issues reported by riders. Upvote what you are seeing too.</p>
       </div>
 

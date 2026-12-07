@@ -15,13 +15,12 @@ interface Props {
   myTripsOnly: boolean
   line: string
   lines: { id: string; count: number }[]
-  departureStationId: string
-  departureStations: { id: string; name: string }[]
+  search: string
   total: number
   onStatusChange: (status: TripStatus) => void
   onMyTripsChange: (value: boolean) => void
   onLineChange: (line: string) => void
-  onDepartureChange: (stationId: string) => void
+  onSearchChange: (query: string) => void
   onReset: () => void
 }
 
@@ -50,14 +49,11 @@ export function CommuteTripFilters(props: Props) {
           </button>
         ))}
       </div>
-      <div className="sc-filter-options">
-        <label className="sc-departure-filter" htmlFor="sc-filter-departure">Departure station
-          <select id="sc-filter-departure" value={props.departureStationId} onChange={(event) => props.onDepartureChange(event.target.value)}>
-            <option value="">All departure stations</option>
-            {props.departureStations.map((station) => <option key={station.id} value={station.id}>{station.name} ({station.id})</option>)}
-          </select>
-        </label>
-      </div>
+      <label className="sc-search-field">
+        Search Trips
+        <input type="search" value={props.search} onChange={(event) => props.onSearchChange(event.target.value)}
+          placeholder="Search by departure or destination" />
+      </label>
       <div className="sc-line-filters" role="group" aria-label="Filter trips by train line">
         <button type="button" className={!props.line ? 'active' : ''} aria-pressed={!props.line} onClick={() => props.onLineChange('')}>
           All lines <span className="sc-filter-count">{props.total}</span>

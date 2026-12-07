@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, String, func
+from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -39,3 +39,16 @@ class CommuteTripMember(Base):
     joined_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     profile = relationship("Profile")
+
+
+class CommuteTripMessage(Base):
+    __tablename__ = "commute_trip_messages"
+    __table_args__ = (Index("ix_commute_trip_messages_history", "trip_id", "created_at", "id"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    trip_id = Column(UUID(as_uuid=True), ForeignKey("commute_trips.id", ondelete="CASCADE"), nullable=False)
+    author_id = Column(UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=False)
+    body = Column(String(1000), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+    author = relationship("Profile")

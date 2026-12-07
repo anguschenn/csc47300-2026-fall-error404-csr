@@ -13,14 +13,18 @@ export function isMyTrip(trip: CommuteTrip, userId: string | undefined): boolean
 
 export function filterCommuteTrips(
   trips: CommuteTrip[],
-  filters: { status: TripStatus; myTripsOnly: boolean; line: string; departureStationId: string },
+  filters: { status: TripStatus; myTripsOnly: boolean; line: string; search: string },
   userId: string | undefined,
   now: number,
 ): CommuteTrip[] {
+  const query = filters.search.trim().toLowerCase().replace(/\s+/g, ' ')
   return trips.filter((trip) => getTripStatus(trip, now) === filters.status
     && (!filters.myTripsOnly || isMyTrip(trip, userId))
     && (!filters.line || trip.train_line === filters.line)
-    && (!filters.departureStationId || trip.departure_station.id === filters.departureStationId))
+    && (!query || [
+      `${trip.departure_station.name} to ${trip.destination_station.name}`,
+      trip.departure_station.id, trip.destination_station.id,
+    ].some((value) => value.toLowerCase().includes(query))))
     .sort((a, b) => filters.status === 'completed' || filters.status === 'cancelled'
       ? Date.parse(b.cancelled_at || b.meetup_end_at) - Date.parse(a.cancelled_at || a.meetup_end_at)
       : Date.parse(a.meetup_at) - Date.parse(b.meetup_at))
