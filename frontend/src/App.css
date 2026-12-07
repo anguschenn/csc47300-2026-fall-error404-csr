@@ -182,7 +182,7 @@
 .app-menu-overlay {
   --app-menu-edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
   --app-menu-right-gap: var(--app-menu-edge);
-  --app-menu-left: max(var(--app-menu-edge), calc(50% - 320px));
+  --app-menu-left: max(var(--app-menu-edge), calc(50vw - 320px));
   --app-menu-top: max(1rem, env(safe-area-inset-top));
   --app-menu-width: 640px;
   --app-menu-height-limit: 84dvh;
@@ -191,6 +191,7 @@
   position: absolute;
   top: var(--app-menu-top);
   left: var(--app-menu-left);
+  translate: calc(var(--app-menu-x, var(--app-menu-left)) - var(--app-menu-left)) calc(var(--app-menu-y, var(--app-menu-top)) - var(--app-menu-top));
   display: flex;
   flex-direction: column;
   width: min(var(--app-menu-width), calc(100% - var(--app-menu-left) - var(--app-menu-right-gap)));

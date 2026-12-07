@@ -7,7 +7,6 @@ type Size = { width: number; height: number }
 type Geometry = { position: Position | null; size: Size | null }
 
 const MINIMIZED_KEY = 'metropulse.menuMinimized'
-const COMPACT_WIDTH = 640
 const DEFAULT_GEOMETRY: Geometry = { position: null, size: null }
 const ARROWS: Record<string, Position> = {
   ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
@@ -28,6 +27,7 @@ export function MovableMenu({ overlay, expandedPanel, children, panel, panelKey 
   overlay: boolean; expandedPanel: boolean; children: ReactNode; panel?: ReactNode; panelKey?: string
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
+  const moveHandleRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null)
   const resizeRef = useRef<{ pointerId: number; x: number; y: number; rect: DOMRect } | null>(null)
@@ -50,19 +50,23 @@ export function MovableMenu({ overlay, expandedPanel, children, panel, panelKey 
   }
 
   const isMinimized = overlay && minimized
-  const requestedWidth = size?.width ?? COMPACT_WIDTH
 
   const constrain = useCallback((point: Position): Position => {
     const menu = menuRef.current
-    if (!menu) return point
-    const rect = menu.getBoundingClientRect()
-    const requiredHeight = minimumMenuHeight(menu, rect, panelRef.current)
-    const requiredWidth = isMinimized ? rect.width : Math.min(requestedWidth, window.innerWidth - 16)
+    const handle = moveHandleRef.current
+    if (!menu || !handle) return point
+    const menuRect = menu.getBoundingClientRect()
+    const handleRect = handle.getBoundingClientRect()
+    // Leave enough of the handle onscreen to bring a clipped menu back.
+    const visibleWidth = Math.min(32, handleRect.width)
+    const visibleHeight = Math.min(16, handleRect.height)
     return {
-      x: Math.max(8, Math.min(point.x, window.innerWidth - requiredWidth - 8)),
-      y: Math.max(8, Math.min(point.y, window.innerHeight - requiredHeight - 8)),
+      x: Math.max(menuRect.left - handleRect.right + visibleWidth,
+        Math.min(point.x, window.innerWidth + menuRect.left - handleRect.left - visibleWidth)),
+      y: Math.max(menuRect.top - handleRect.bottom + visibleHeight,
+        Math.min(point.y, window.innerHeight + menuRect.top - handleRect.top - visibleHeight)),
     }
-  }, [isMinimized, requestedWidth])
+  }, [])
 
   // Keep the controls reachable when the viewport or menu chrome changes.
   useEffect(() => {
@@ -120,11 +124,13 @@ export function MovableMenu({ overlay, expandedPanel, children, panel, panelKey 
 
   function resizeMenu(rect: DOMRect, width: number, height: number) {
     const menu = menuRef.current!
+    const maxWidth = Math.max(rect.width, window.innerWidth - rect.left - 8)
+    const maxHeight = Math.max(rect.height, window.innerHeight - rect.top - 8)
     setGeometry({
       position: { x: rect.left, y: rect.top },
       size: {
-        width: Math.min(window.innerWidth - rect.left - 8, Math.max(300, width)),
-        height: Math.min(window.innerHeight - rect.top - 8, Math.max(minimumMenuHeight(menu, rect, panelRef.current), height)),
+        width: Math.min(maxWidth, Math.max(300, width)),
+        height: Math.min(maxHeight, Math.max(minimumMenuHeight(menu, rect, panelRef.current), height)),
       },
     })
   }
@@ -155,17 +161,15 @@ export function MovableMenu({ overlay, expandedPanel, children, panel, panelKey 
     resizeMenu(rect, rect.width + direction.x * step, rect.height + direction.y * step)
   }
 
-  const menuStyle: CSSProperties & Partial<Record<'--app-menu-left' | '--app-menu-top' | '--app-menu-right-gap' | '--app-menu-width' | '--app-menu-height-limit' | '--app-menu-bottom-gap', string>> = {
+  const menuStyle: CSSProperties & { '--app-menu-x'?: string; '--app-menu-y'?: string } = {
     ...(position && {
-      '--app-menu-left': `${position.x}px`,
-      '--app-menu-top': `${position.y}px`,
-      '--app-menu-right-gap': 'max(8px, env(safe-area-inset-right))',
+      '--app-menu-x': `${position.x}px`,
+      '--app-menu-y': `${position.y}px`,
     }),
     ...(size && !isMinimized && {
-      '--app-menu-width': `${size.width}px`,
+      width: size.width,
       height: size.height,
-      '--app-menu-height-limit': '100dvh',
-      '--app-menu-bottom-gap': '8px',
+      maxHeight: 'none',
     }),
   }
 
@@ -178,6 +182,7 @@ export function MovableMenu({ overlay, expandedPanel, children, panel, panelKey 
       {overlay && (
         <div className="menu-toolbar">
           <button
+            ref={moveHandleRef}
             type="button"
             className="menu-drag-handle"
             aria-label="Move menu"
