@@ -150,9 +150,9 @@ def cancel_trip(
     return trip_response(trip)
 
 
-def change_membership(trip_id, current_user, db, joining):
+def change_membership(trip_id, current_user, db, joining, confirm_cancellation=True):
     profile = commuter_profile(current_user, db)
-    # Lock the parent row so simultaneous joins cannot create duplicate memberships.
+    # Serialize joins and leaves so the final rider's removal and cancellation are atomic.
     trip = db.query(CommuteTrip).filter(CommuteTrip.id == trip_id).with_for_update().first()
     if not trip:
         raise HTTPException(404, "Trip not found.")
@@ -164,6 +164,14 @@ def change_membership(trip_id, current_user, db, joining):
     if joining and not member:
         db.add(CommuteTripMember(trip_id=trip.id, user_id=profile.id))
     elif not joining and member:
+        another_rider = db.query(CommuteTripMember.user_id).filter(
+            CommuteTripMember.trip_id == trip.id,
+            CommuteTripMember.user_id != profile.id,
+        ).first()
+        if another_rider is None:
+            if not confirm_cancellation:
+                raise HTTPException(409, detail={"code": "last_rider_confirmation_required"})
+            trip.cancelled_at = datetime.now(timezone.utc)
         db.delete(member)
     db.commit()
     db.refresh(trip)
@@ -184,5 +192,6 @@ def leave_trip(
     trip_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
+    confirm_cancellation: bool = True,
 ):
-    return change_membership(trip_id, current_user, db, joining=False)
+    return change_membership(trip_id, current_user, db, joining=False, confirm_cancellation=confirm_cancellation)

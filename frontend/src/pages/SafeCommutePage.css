@@ -67,7 +67,8 @@
 .sc-trip-status-cancelled { background: #dc262618; border: 1px solid #dc262666; }
 .sc-trip-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .sc-danger { border: 1px solid #bc3d3d; border-radius: 8px; background: var(--bg); color: var(--text-h); padding: .65rem 1rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
-.sc-cancel-confirm { border: 1px solid #bc3d3d; border-radius: 9px; padding: .8rem; margin-top: 1rem; }
-.sc-cancel-confirm p { font-size: .8rem; margin-bottom: .6rem; }
-.sc-cancel-confirm button { margin: .25rem .4rem .25rem 0; }
+.sc-confirm-dialog { box-sizing: border-box; width: min(25rem, calc(100% - 2rem)); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; background: var(--bg); color: var(--text-h); }
+.sc-confirm-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.sc-confirm-dialog p { margin: 0; font-size: .95rem; line-height: 1.5; }
+.sc-confirm-actions { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
 @media (max-width: 480px) { .sc-status-tabs { display: grid; grid-template-columns: 1fr 1fr; } }

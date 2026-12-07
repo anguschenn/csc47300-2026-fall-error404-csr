@@ -52,7 +52,7 @@ seconds and offers a manual refresh button. Status tabs divide trips into:
 - **Upcoming:** the meetup window has not started.
 - **Meeting now:** the window has started but has not ended.
 - **Completed:** the window has ended.
-- **Cancelled:** the creator cancelled the trip; this takes priority over its time.
+- **Cancelled:** the creator cancelled the trip or the last rider left. This status takes priority over the meetup window.
 
 The filter box combines status, train line, departure station, and **My trips**.
 My trips includes trips the current user created or joined, even when the creator
@@ -61,8 +61,11 @@ selected status and ownership scope. Completed and cancelled records are retaine
 
 Creators can edit upcoming trips using **Edit trip**, which fills the existing
 form. Changes preserve all participants. Creators can cancel upcoming or meeting
-trips after confirming in the card. Cancellation preserves the trip and group,
-and closes joining/leaving. Completed trips cannot be edited or cancelled.
+trips after confirming in a popup. Manual cancellation keeps the current group.
+Riders confirm before leaving, with a separate warning for the final rider. When
+that rider leaves, the trip automatically moves to Cancelled with zero riders.
+Both kinds of cancellation close joining and leaving. Completed trips cannot be
+edited or cancelled.
 The API enforces creator ownership for both operations. No notification messages
 are sent; other riders see changes when their feed refreshes.
 

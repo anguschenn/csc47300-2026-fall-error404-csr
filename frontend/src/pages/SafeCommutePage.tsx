@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { commuteService } from '../services/commuteService'
+import { commuteService, LastRiderConfirmationRequired } from '../services/commuteService'
 import type { CommuteTrip, TripStatus } from '../types/commuteTrip'
 import type { Station } from '../types/station'
 import { TrainLineBullet } from '../components/TrainLineBullet'
@@ -43,6 +43,11 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
   const [filterDeparture, setFilterDeparture] = useState('')
   const [editingTripId, setEditingTripId] = useState<string | null>(null)
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null)
+  const cancelDialog = useRef<HTMLDialogElement>(null)
+  const cancelDialogOpen = confirmCancelId !== null
+  const [leaveConfirmation, setLeaveConfirmation] = useState<{ tripId: string; lastRider: boolean } | null>(null)
+  const leaveDialog = useRef<HTMLDialogElement>(null)
+  const leaveDialogOpen = leaveConfirmation !== null
   const formSection = useRef<HTMLElement>(null)
   const [departure, setDeparture] = useState('')
   const [destination, setDestination] = useState('')
@@ -91,6 +96,18 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
     }
   }, [refresh, invalidateRequests])
 
+  useEffect(() => {
+    const dialog = leaveDialog.current
+    if (leaveDialogOpen) dialog?.showModal()
+    else dialog?.close()
+  }, [leaveDialogOpen])
+
+  useEffect(() => {
+    const dialog = cancelDialog.current
+    if (cancelDialogOpen) dialog?.showModal()
+    else dialog?.close()
+  }, [cancelDialogOpen])
+
   function resetForm() {
     setEditingTripId(null)
     setTrainLine('')
@@ -107,24 +124,22 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
     setDestination(trip.destination_station.id)
     setMeetup(inputTime(trip.meetup_at))
     setMeetupEnd(inputTime(trip.meetup_end_at))
-    setConfirmCancelId(null)
     setError('')
     setNotice('')
     formSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  async function cancelTrip(trip: CommuteTrip) {
+  async function cancelTrip(tripId: string) {
     if (!token || mutating.current) return
     mutating.current = true
     generation.current++
-    setBusy(`cancel:${trip.id}`)
+    setBusy(`cancel:${tripId}`)
     setError('')
     setNotice('')
     try {
-      const updated = await commuteService.cancel(token, trip.id)
+      const updated = await commuteService.cancel(token, tripId)
       setTrips((previous) => previous.map((item) => item.id === updated.id ? updated : item))
-      if (editingTripId === trip.id) resetForm()
-      setConfirmCancelId(null)
+      if (editingTripId === tripId) resetForm()
       setStatusTab('cancelled')
       setFilterLine('')
       setFilterDeparture('')
@@ -134,6 +149,7 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
     } finally {
       mutating.current = false
       setBusy(null)
+      setConfirmCancelId(null)
     }
   }
 
@@ -190,19 +206,36 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
     }
   }
 
-  async function toggleMembership(trip: CommuteTrip, joined: boolean) {
+  async function updateMembership(tripId: string, joining: boolean, confirmCancellation = false) {
     if (!token || mutating.current) return
     mutating.current = true
     generation.current++
-    setBusy(trip.id)
+    setBusy(tripId)
     setError('')
     setNotice('')
     try {
-      const updated = await commuteService.setMembership(token, trip.id, !joined)
+      const updated = joining
+        ? await commuteService.join(token, tripId)
+        : await commuteService.leave(token, tripId, confirmCancellation)
       setTrips((previous) => previous.map((item) => item.id === updated.id ? updated : item))
-      setNotice(joined ? 'You left the trip.' : 'You joined the trip.')
+      setLeaveConfirmation(null)
+      if (updated.cancelled_at) {
+        if (editingTripId === tripId) resetForm()
+        setStatusTab('cancelled')
+        setFilterLine('')
+        setFilterDeparture('')
+        if (!isMyTrip(updated, user?.id)) setMyTripsOnly(false)
+        setNotice('You left the commute group. The trip was cancelled because no riders remain.')
+      } else {
+        setNotice(joining ? 'You joined the trip.' : 'You left the trip.')
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update your membership.')
+      if (err instanceof LastRiderConfirmationRequired) {
+        setLeaveConfirmation({ tripId, lastRider: true })
+      } else {
+        setLeaveConfirmation(null)
+        setError(err instanceof Error ? err.message : 'Could not update your membership.')
+      }
     } finally {
       mutating.current = false
       setBusy(null)
@@ -245,6 +278,48 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
       {error && <p className="sc-error" role="alert">{error}</p>}
       <p className="sc-notice" role="status">{notice}</p>
 
+      <dialog
+        ref={cancelDialog}
+        className="sc-confirm-dialog"
+        role="alertdialog"
+        aria-labelledby="sc-cancel-question"
+        onCancel={(event) => {
+          event.preventDefault()
+          if (!mutating.current) setConfirmCancelId(null)
+        }}
+      >
+        <p id="sc-cancel-question">Cancel this trip? It will move to Cancelled for everyone in the group.</p>
+        <div className="sc-confirm-actions">
+          <button type="button" className="sc-secondary" disabled={busy !== null} onClick={() => setConfirmCancelId(null)}>Keep trip</button>
+          <button type="button" className="sc-danger" disabled={busy !== null} onClick={() => {
+            if (confirmCancelId) void cancelTrip(confirmCancelId)
+          }}>{busy !== null ? 'Cancelling…' : 'Confirm cancellation'}</button>
+        </div>
+      </dialog>
+
+      <dialog
+        ref={leaveDialog}
+        className="sc-confirm-dialog"
+        role="alertdialog"
+        aria-labelledby="sc-leave-question"
+        onCancel={(event) => {
+          event.preventDefault()
+          if (!mutating.current) setLeaveConfirmation(null)
+        }}
+      >
+        <p id="sc-leave-question" aria-live="polite">
+          {leaveConfirmation?.lastRider
+            ? 'As the only remaining rider in this commute group, leaving this commute group will cancel it. Are you sure you want to leave this commute group?'
+            : 'Are you sure you want to leave this commute group?'}
+        </p>
+        <div className="sc-confirm-actions">
+          <button type="button" className="sc-secondary" disabled={busy !== null} onClick={() => setLeaveConfirmation(null)}>No</button>
+          <button type="button" className="sc-primary" disabled={busy !== null} onClick={() => {
+            if (leaveConfirmation) void updateMembership(leaveConfirmation.tripId, false, leaveConfirmation.lastRider)
+          }}>Yes</button>
+        </div>
+      </dialog>
+
       <div className="sc-layout">
         <section ref={formSection} className="sc-publish" aria-labelledby="publish-trip-heading">
           <h3 id="publish-trip-heading">{editingTripId ? 'Edit trip' : 'Plan a trip'}</h3>
@@ -284,7 +359,7 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
           <CommuteTripFilters status={statusTab} counts={statusCounts} myTripsOnly={myTripsOnly}
             line={activeFilterLine} lines={activeLines.map((line) => ({ id: line, count: statusTrips.filter((trip) => trip.train_line === line).length }))}
             departureStationId={activeFilterDeparture} departureStations={departureOptions} total={statusTrips.length}
-            onStatusChange={(status) => { setStatusTab(status); setFilterLine(''); setFilterDeparture(''); setConfirmCancelId(null) }}
+            onStatusChange={(status) => { setStatusTab(status); setFilterLine(''); setFilterDeparture('') }}
             onMyTripsChange={(value) => { setMyTripsOnly(value); setFilterLine(''); setFilterDeparture('') }}
             onLineChange={(line) => { setFilterLine(line); setFilterDeparture('') }}
             onDepartureChange={setFilterDeparture} onReset={clearFilters} />
@@ -308,19 +383,17 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
                 <h5>Commute group · {trip.participants.length} {trip.participants.length === 1 ? 'rider' : 'riders'}</h5>
                 {trip.participants.length ? (
                   <ul className="sc-members">{trip.participants.map((participant) => <li key={participant.id}>{participant.id === user?.id ? `${participant.display_name} (you)` : <Link className="sc-profile-link" to={`/profile/${participant.id}`} state={{ backgroundLocation: location }}>{participant.display_name}</Link>}</li>)}</ul>
-                ) : <p>No riders have joined yet.</p>}
+                ) : <p>{status === 'cancelled' ? 'No riders remain.' : 'No riders have joined yet.'}</p>}
                 <div className="sc-trip-actions">
-                {active && <button type="button" className={joined ? 'sc-secondary' : 'sc-primary'} disabled={busy !== null} onClick={() => { void toggleMembership(trip, joined) }}>
+                {active && <button type="button" className={joined ? 'sc-secondary' : 'sc-primary'} disabled={busy !== null} onClick={() => {
+                  if (joined) setLeaveConfirmation({ tripId: trip.id, lastRider: trip.participants.length === 1 })
+                  else void updateMembership(trip.id, true)
+                }}>
                   {busy === trip.id ? 'Updating…' : joined ? 'Leave trip' : 'Join trip'}
                 </button>}
                 {isCreator && status === 'upcoming' && <button type="button" className="sc-secondary" disabled={busy !== null} onClick={() => editTrip(trip)}>Edit trip</button>}
                 {isCreator && active && <button type="button" className="sc-danger" disabled={busy !== null} onClick={() => setConfirmCancelId(trip.id)}>Cancel trip</button>}
                 </div>
-                {confirmCancelId === trip.id && isCreator && active && <div className="sc-cancel-confirm" role="group" aria-label="Confirm trip cancellation">
-                  <p>Cancel this trip? It will move to Cancelled for everyone in the group.</p>
-                  <button type="button" className="sc-danger" disabled={busy !== null} onClick={() => { void cancelTrip(trip) }}>{busy === `cancel:${trip.id}` ? 'Cancelling…' : 'Confirm cancellation'}</button>
-                  <button type="button" className="sc-secondary" disabled={busy !== null} onClick={() => setConfirmCancelId(null)}>Keep trip</button>
-                </div>}
               </article>
             )
           })}
