@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   LINE_COLORS,
+  SEVERITY_LABELS,
   alertsForStops,
   fetchArrivals,
   fetchDirectionLabels,
@@ -258,9 +259,13 @@ function AlertList({ alerts }: { alerts: StationAlert[] }) {
   return (
     <ul className="alert-list">
       {alerts.map((alert) => (
-        <li key={alert.id} className={`alert-card ${alert.stationSpecific ? 'alert-station' : 'alert-line'}`}>
+        <li
+          key={alert.id}
+          className={`alert-card ${alert.stationSpecific ? 'alert-station' : 'alert-line'} severity-${alert.severity}`}
+        >
           <div className="alert-body">
             <div className="alert-type">
+              <span className="alert-severity">{SEVERITY_LABELS[alert.severity]}</span>
               {alert.lines.map((l) => <RouteBullet key={l} route={l} small />)}
               <span>{alert.type ?? 'Alert'}</span>
             </div>

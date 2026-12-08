@@ -243,14 +243,39 @@ export function StationSearch({
       setLocateError('Location is not supported in this browser.')
       return
     }
+    if (!window.isSecureContext) {
+      setLocateError('Location only works over https or on localhost.')
+      return
+    }
     setLocateError(null)
+
+    const onFound = ({ coords }: GeolocationPosition) => {
+      onPickPlace({ label: 'Your location', latitude: coords.latitude, longitude: coords.longitude })
+      setOpen(false)
+    }
+    const onFailed = (err: GeolocationPositionError) => {
+      if (err.code === err.PERMISSION_DENIED) {
+        setLocateError('Location is blocked. Allow it for this site, and for your browser in system settings.')
+      } else if (err.code === err.TIMEOUT) {
+        setLocateError('Finding your location took too long. Try again.')
+      } else {
+        setLocateError('Your location is unavailable right now. Check that location services are on.')
+      }
+    }
+
+    // laptops without GPS can be slow to give a precise fix, so fall back to a
+    // quicker Wi-Fi estimate (or a recent cached one) before giving up
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        onPickPlace({ label: 'Your location', latitude: coords.latitude, longitude: coords.longitude })
-        setOpen(false)
+      onFound,
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) return onFailed(err)
+        navigator.geolocation.getCurrentPosition(onFound, onFailed, {
+          enableHighAccuracy: false,
+          timeout: 15_000,
+          maximumAge: 5 * 60_000,
+        })
       },
-      () => setLocateError('Could not get your location. Check browser permissions.'),
-      { enableHighAccuracy: true, timeout: 10_000 }
+      { enableHighAccuracy: true, timeout: 8_000 }
     )
   }
 

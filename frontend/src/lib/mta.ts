@@ -55,6 +55,30 @@ export interface StationAlert {
   description: string | null
   stationSpecific: boolean // names one of the station's platforms, not just a line
   lines: string[] // which of the station's lines it affects
+  severity: AlertSeverity
+}
+
+// how disruptive an alert is, derived from the MTA's alert_type
+export type AlertSeverity = 'major' | 'delay' | 'planned' | 'info'
+
+export const SEVERITY_LABELS: Record<AlertSeverity, string> = {
+  major: 'Major',
+  delay: 'Delays',
+  planned: 'Planned work',
+  info: 'Info',
+}
+
+const SEVERITY_RANK: Record<AlertSeverity, number> = { major: 0, delay: 1, planned: 2, info: 3 }
+
+// alert_type examples: "Delays", "Severe Delays", "Part Suspended", "Planned - Reroute", "Station Notice"
+export function alertSeverity(type: string | null): AlertSeverity {
+  const t = type?.toLowerCase() ?? ''
+  if (t.startsWith('planned')) return 'planned'
+  if (/suspend|severe|no trains/.test(t)) return 'major'
+  if (/delay|slow|reroute|skipped|express to local|local to express|reduced service|multiple changes|cancel/.test(t)) {
+    return 'delay'
+  }
+  return 'info'
 }
 
 // realtime route IDs -> the IDs used in Station.lines ('6X' -> '6', 'GS' -> 'S')
@@ -215,9 +239,14 @@ export function alertsForStops(alerts: ServiceAlert[], stops: Station[]): Statio
       description: alert.description,
       stationSpecific,
       lines: sortLines([...lines]),
+      severity: alertSeverity(alert.type),
     })
   }
 
-  // station-specific alerts first
-  return result.sort((a, b) => Number(b.stationSpecific) - Number(a.stationSpecific))
+  // station-specific alerts first, then the most disruptive
+  return result.sort(
+    (a, b) =>
+      Number(b.stationSpecific) - Number(a.stationSpecific) ||
+      SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]
+  )
 }

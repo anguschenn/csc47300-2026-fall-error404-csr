@@ -257,6 +257,20 @@
   margin-left: 4px;
 }
 
+/* severity: a tinted pill, so it reads apart from the solid scope label */
+.alert-severity {
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+}
+
+.severity-major .alert-severity { background: #fee2e2; color: #b91c1c; }
+.severity-delay .alert-severity { background: #fef3c7; color: #92400e; }
+.severity-planned .alert-severity { background: #dbeafe; color: #1e40af; }
+.severity-info .alert-severity { background: #f1f5f9; color: #475569; }
+
 .station-transfer-lines {
   display: flex;
   gap: 2px;
