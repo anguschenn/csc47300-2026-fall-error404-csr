@@ -23,9 +23,10 @@ By uniting operational transit feeds with community-driven collaboration, MetroP
 ## 🚀 Core Features
 
 ### 1. Live Transit Arrival & Station Monitor
-* Ingests real-time MTA GTFS feeds to display live countdown clocks and upcoming train arrival times for stations across the network.
-* Highlights active MTA service alerts, planned weekend maintenance, and emergency line reroutes via a real-time status banner.
-* Features an interactive transit map allowing users to browse stations, explore lines, and inspect live arrival boards.
+
+* Ingests real-time MTA GTFS feeds to display live countdown clocks and upcoming train arrival times for stations across the network, auto-refreshed every 30 seconds.
+* MTA service alerts on each station page with severity levels (Major, Delays, Planned work, Info), scoped to the station or to the whole line, including alerts on transfer lines at the same hub.
+* Features an interactive map where multi-line hubs are merged into one stop, popups flag lines with active alerts, and a search bar finds stations by name, by address or landmark, or by the rider's current location.
 
 ### 2. User Accounts & Commute Profiles
 * Secure account registration and authentication with email and password.
@@ -45,17 +46,35 @@ By uniting operational transit feeds with community-driven collaboration, MetroP
 ---
 ## Expanded Details on Features
 ### 1. Live Transit Arrival & Station Monitor
-- **Live Countdown Clocks and Arrival Boards** - each station ingests MTA GTFS feeds to display live countdown clocks and upcoming train arrival times (separated by train direction to reduce clutter)
-  - refreshes on short polling interval to stay in sync with actual train positions rather than static schedule
-  - each entry shows a line bullet/color, destination, and estimated minutes-to-arrival, with a visual indicator (ex: pulsing dot) for trains currently "in the station" vs still en route
-- **Real-Time Service Alert Banner** - persistent banner ingests MTA’s GTFS-Realtime alerts and surfaces anything relevant to the station or line currently being viewed
-  - categorized with distinct visual severity levels (planned maintenance, service change, delay, emergency reroute, etc.)
-  - alerts scoped contextually: rider at station A only see alerts affecting lines that actually stop there rather than system-wide
-- **Interactive Transit Map** - browsable map that lets users explore the network geographically rather than by station search alone
-  - Lines rendered also reflect live alert status
-  - Users can pan and zoom across lines to explore across a station's full arrival board
-- **Data Refresh and Fallback Handling** - shows a "last updated X seconds ago" timestamp or falling back to scheduled times with a clear "estimated, not live" label
-  - UI never silently presents dead data as
+All live data in this feature is fetched in the browser straight from public MTA and NYC open-data APIs (no API key needed). The backend supplies the station list and line shapes.
+
+- **Live Arrival Boards** (`/stations/:stationId`)
+  - Each station page decodes the MTA's GTFS-Realtime feed for its lines and lists upcoming trains for each direction.
+  - Each arrival shows the line bullet in its official color, the train's destination, and minutes to arrival.
+  - Polls every 30 seconds to stay in sync with real train positions, with a manual refresh button and an "Updated" timestamp so riders always know how fresh the data is.
+- **Station Complexes (Merged Multi-Line Stations)**
+  - The MTA lists transfer hubs as several separate stops (e.g. Atlantic Av–Barclays Ctr has three). The map groups stops by their MTA complex ID into a single dot that lists every line at the hub.
+  - Clicking a hub opens a line picker. Each line links to the platform where it stops and the station page has a line switcher to jump between lines without returning to the map.
+- **Service Alerts with Severity Levels**
+  - Pulls the MTA's GTFS-Realtime service alerts and shows only those affecting the station being viewed.
+  - Each alert gets a severity level from the MTA's alert type, shown as a colored label on the card:
+    - **Major** (red): suspensions and severe delays
+    - **Delays** (amber): delays, reduced service, reroutes and skipped stops
+    - **Planned work** (blue): scheduled maintenance and weekend service changes
+    - **Info** (gray): boarding changes, station notices and extra service
+  - A split label on each card shows the alert's scope: **This station** (indigo) for alerts naming the station's platforms, or **Line-wide** (teal) for alerts covering a whole line.
+  - At hubs, a separate "Transferring? Other lines here" section lists alerts for the other lines at the complex, so riders can check a transfer before they make it.
+  - Alert text replaces MTA route codes like `[A]` with colored line bullets.
+- **Interactive Transit Map**
+  - A Leaflet map of every station and subway line in official MTA colors, with accessibility info for each stop.
+  - Station popups flag lines with active alerts (refreshed every minute) and show up to three alert headlines before linking to the full station page.
+- **Map Search**
+  - **Stations by name:** instant, offline matching that understands MTA abbreviations.
+  - **Addresses and landmarks:** geocoded with the free NYC Planning Labs geocoder. A pin drops on the map along with the three nearest stations, their lines, distance and estimated walking time.
+  - **Near me:** uses the browser's location to list the closest stations.
+  - **Your commute:** signed-in riders see their saved Home and Work stations before they start typing.
+- **Map Controls**
+  - The floating menu can be dragged anywhere and minimized to a small button when it covers the map.
 
 ### 2. User Accounts & Commute Profiles
 - **Secure Registration & Authentication:**
@@ -136,8 +155,13 @@ This project is built as a decoupled **Single Page Application (SPA)** with **Cl
   * **Framework:** Python (FastAPI)
   * **Deployment/Hosting:** Render
 
-* **Database & Storage:**
-  * **Database:** Cloud PostgreSQL (managed via Supabase)
+* **Database, Auth & Storage (Supabase):**
+  * **Database:** Cloud PostgreSQL
+  * **Auth:** Supabase Auth (email and password); the backend verifies Supabase tokens
+  * **Storage:** Supabase Storage for profile avatars
+
+* **External data:**
+  * MTA GTFS-Realtime arrival and alert feeds, NY Open Data (stations, lines, direction labels), and the NYC Planning Labs geocoder
 
 ---
 
@@ -190,9 +214,19 @@ Follow these steps to run both the frontend and backend locally on your machine.
      ```bash
      cp .env.example .env
      ```
-   *(Update `DATABASE_URL` with the team's Supabase credentials if database access is needed)*
+   *(Fill in `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_KEY` with the team's Supabase credentials)*
 
-5. Start the FastAPI development server:
+5. Set up the database (first time only, or after a pull that adds tables; every script is safe to rerun):
+   ```bash
+   python -m app.scripts.seed_stations          # stations from NY Open Data
+   python -m app.scripts.seed_subway_lines      # line colors and shapes
+   python -m app.scripts.setup_storage          # avatar storage bucket
+   python -m app.scripts.setup_safe_commute     # SafeCommute trips, groups, chat and ratings
+   python -m app.scripts.setup_reports          # incident reports and upvotes
+   python -m app.scripts.seed_demo              # optional: a demo account with sample data
+   ```
+
+6. Start the FastAPI development server:
    ```bash
    uvicorn app.main:app --reload --port 8000
    ```
@@ -221,9 +255,10 @@ Follow these steps to run both the frontend and backend locally on your machine.
      ```bash
      cp .env.example .env.local
      ```
+   *(Set `VITE_API_BASE_URL=http://localhost:8000`, plus `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`)*
 
 4. Start the Vite development server:
    ```bash
    npm run dev
    ```
-   The frontend app will be running at [http://localhost:5173](http://localhost:5173).
+   The frontend app will be running at [http://localhost:5173](http://localhost:5173). Open it in a regular browser to use "Near me" location search.
