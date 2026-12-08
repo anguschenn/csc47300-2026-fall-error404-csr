@@ -43,6 +43,14 @@ By uniting operational transit feeds with community-driven collaboration, MetroP
 * Structured categorization tags (e.g., *Late Train*, *Station Hazard*, *Elevator Out of Service*, *Safety Alert*) for fast scanning.
 * Community verification and upvoting system so fellow riders can vouch for active reports and confirm when an issue has cleared.
 
+### 5. Profile Badges & Community Trust
+* Every rider has a 0–100 trust score, built from reporting activity, post-trip ratings, and account age. The score places them in a tier (*New*, *Regular*, *Trusted*, *Community Pillar*) that appears on their profile and next to their reports. Scores are calculated on the server, so they can't be faked from the browser.
+* **First Report:** Earned by submitting a first station incident report.
+* **Reliable Reporter:** Earned after submitting 5 or more incident reports.
+* **Helpful Voice:** Earned when a rider's reports receive 10 or more upvotes from other riders. Riders can't upvote their own reports.
+* **Safe Companion:** Earned after receiving 3 or more post-trip ratings from SafeCommute companions, all of them positive.
+* **Veteran Rider:** Earned once an account is 90 or more days old.
+
 ---
 ## Expanded Details on Features
 ### 1. Live Transit Arrival & Station Monitor
@@ -123,6 +131,26 @@ The original roadmap also proposed route-overlap matching, recurring groups and 
   - Active (0–90 minutes): Prominently displayed as comments that are still viable/useful. (Some specific tags like elevator outages will have an extended active window as would take longer to resolve).
   - Soft-Archived (90 minutes to 24 hours): Flagged as inactive and tucked into a collapsed "View Past / Resolved Reports" drawer so riders can inspect recent comments without cluttering the active board.
   - Hard Purged (24+ hours): Automatically cleared from the active database to maintain database performance and eliminate obsolete data.
+
+### 5. Profile Badges & Community Trust
+
+- **Where it appears:** Every profile, including the public profiles other riders can open, shows the rider's trust tier, score, progress toward the next tier, and badge collection. Badges the rider hasn't earned yet appear greyed out. Each report in the incident feed shows its author's current tier next to their name.
+- **Trust score (0–100):** The score adds up three categories:
+  - **Trip ratings (up to 45):** Based on the share of positive post-trip ratings. Its weight grows with the number of ratings received and reaches full weight at 10 ratings, so one early rating can't decide the score.
+  - **Reporting (up to 35):** 3 points per incident report submitted and 1 point per upvote received.
+  - **Account age (up to 20):** Grows steadily over an account's first 60 days.
+- **Tiers:** *New* (0+), *Regular* (25+), *Trusted* (50+), and *Community Pillar* (75+).
+- **Badges:**
+  - **First Report:** Submit a first incident report.
+  - **Reliable Reporter:** Submit 5 or more incident reports.
+  - **Helpful Voice:** Receive 10 or more upvotes on your reports.
+  - **Safe Companion:** Receive 3 or more post-trip ratings, all positive.
+  - **Veteran Rider:** Keep an account for 90 or more days.
+- **Integrity:** The server calculates scores and tiers from database records, so the browser can't change them. Each rider can upvote a report once and can't upvote their own. Only riders who shared a trip can rate each other, and nobody can rate themselves. Reports leave the live feed after 24 hours but still count toward their author's badges.
+- **Privacy:** Public profiles show only a rider's display name, avatar, join date, tier, and badges. Email, real name, and home and work stations stay private. The stats endpoint returns only counts.
+- **Demo data:** Thresholds are set for a class-scale demo with a handful of accounts. To give a dedicated demo account a full history (reports, upvotes, completed trips, and ratings), run `python -m app.scripts.seed_demo --email <demo account email>` from `backend/`. Add `--reset` to remove the seeded data.
+
+The original design also proposed phone, ID, and school or work email verification badges, plus score penalties for upheld safety reports. These were left out because they require paid verification services or a moderation system.
 
 
 ## 🛠️ Architecture & Tech Stack
