@@ -72,3 +72,14 @@ class CommuteMessageResponse(BaseModel):
     author: CommutePerson
     body: str
     created_at: datetime
+
+
+class TripRatingInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    positive: bool
+
+
+class TripRatingResponse(BaseModel):
+    user_id: UUID
+    positive: bool

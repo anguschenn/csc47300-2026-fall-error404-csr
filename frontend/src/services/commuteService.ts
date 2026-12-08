@@ -1,4 +1,4 @@
-import type { CommuteMessage, CommuteTrip, CommuteTripCreate } from '../types/commuteTrip'
+import type { CommuteMessage, CommuteTrip, CommuteTripCreate, TripRating } from '../types/commuteTrip'
 
 const API_URL = (import.meta.env.VITE_API_BASE_URL as string) || 'http://localhost:8000'
 
@@ -49,4 +49,8 @@ export const commuteService = {
     request<CommuteMessage[]>(token, `/${tripId}/messages`, { signal, cache: 'no-store' }),
   sendMessage: (token: string, tripId: string, body: string) =>
     request<CommuteMessage>(token, `/${tripId}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
+  listMyRatings: (token: string, tripId: string) =>
+    request<TripRating[]>(token, `/${tripId}/ratings`),
+  rateCompanion: (token: string, tripId: string, userId: string, positive: boolean) =>
+    request<TripRating>(token, `/${tripId}/ratings/${userId}`, { method: 'PUT', body: JSON.stringify({ positive }) }),
 }

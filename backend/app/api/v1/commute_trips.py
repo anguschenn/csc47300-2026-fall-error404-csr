@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_user
@@ -9,7 +10,11 @@ from app.database import get_db
 from app.models.commute_trip import CommuteTrip, CommuteTripMember, CommuteTripMessage
 from app.models.profile import Profile
 from app.models.station import Station
-from app.schemas.commute_trip import CommuteMessageCreate, CommuteMessageResponse, CommuteTripCreate, CommuteTripResponse
+from app.models.trip_rating import TripRating
+from app.schemas.commute_trip import (
+    CommuteMessageCreate, CommuteMessageResponse, CommuteTripCreate, CommuteTripResponse,
+    TripRatingInput, TripRatingResponse,
+)
 from app.schemas.profile import CurrentUser
 
 router = APIRouter()
@@ -32,7 +37,6 @@ def commuter_profile(current_user, db):
 
 
 def person(profile):
-    # Only public names are exposed to other riders, never email addresses.
     return {"id": profile.id, "display_name": profile.display_name or profile.full_name or "Commuter"}
 
 
@@ -249,3 +253,57 @@ def send_message(
     result = message_response(message)
     db.commit()
     return result
+
+def rating_trip(trip_id, rater_id, db):
+    trip = db.get(CommuteTrip, trip_id)
+    if not trip:
+        raise HTTPException(404, "Trip not found.")
+    if not db.get(CommuteTripMember, (trip_id, rater_id)):
+        raise HTTPException(403, "Only riders on this trip can rate their companions.")
+    return trip
+
+
+@router.get("/{trip_id}/ratings", response_model=list[TripRatingResponse])
+def list_my_ratings(
+    trip_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The ratings the signed-in rider has given on this trip."""
+    rater_id = UUID(current_user.id)
+    rating_trip(trip_id, rater_id, db)
+    ratings = db.query(TripRating).filter_by(trip_id=trip_id, rater_id=rater_id).all()
+    return [{"user_id": r.ratee_id, "positive": r.positive} for r in ratings]
+
+
+@router.put("/{trip_id}/ratings/{user_id}", response_model=TripRatingResponse)
+def rate_companion(
+    trip_id: UUID,
+    user_id: UUID,
+    data: TripRatingInput,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Rate a companion after the trip ends. Rating again replaces the earlier rating."""
+    rater_id = UUID(current_user.id)
+    trip = rating_trip(trip_id, rater_id, db)
+    status = trip_status(trip)
+    if status == "cancelled":
+        raise HTTPException(409, "Cancelled trips can't be rated.")
+    if status != "completed":
+        raise HTTPException(409, "You can rate your companions once the trip has ended.")
+    if user_id == rater_id:
+        raise HTTPException(400, "You can't rate yourself.")
+    if not db.get(CommuteTripMember, (trip_id, user_id)):
+        raise HTTPException(404, "That rider wasn't on this trip.")
+
+    db.execute(
+        insert(TripRating)
+        .values(trip_id=trip_id, rater_id=rater_id, ratee_id=user_id, positive=data.positive)
+        .on_conflict_do_update(
+            index_elements=["trip_id", "rater_id", "ratee_id"],
+            set_={"positive": data.positive},
+        )
+    )
+    db.commit()
+    return {"user_id": user_id, "positive": data.positive}

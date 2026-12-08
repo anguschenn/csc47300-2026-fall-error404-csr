@@ -6,6 +6,7 @@ import type { CommuteTrip, TripStatus } from '../types/commuteTrip'
 import type { Station } from '../types/station'
 import { TrainLineBullet } from '../components/TrainLineBullet'
 import { CommuteChat } from '../components/CommuteChat'
+import { RateCompanions } from '../components/RateCompanions'
 import { CommuteTripFilters } from '../components/CommuteTripFilters'
 import { filterCommuteTrips, getTripStatus, isMyTrip } from '../lib/commuteTrips'
 import { LINE_COLORS } from '../lib/mta'
@@ -24,8 +25,6 @@ function inputTime(value: string) {
   return local.toISOString().slice(0, 16)
 }
 
-// Default the meetup window so riders can publish without touching the time
-// fields: start 10 minutes from now, end 15 minutes after the start.
 const DEFAULT_LEAD_MINUTES = 10
 const DEFAULT_WINDOW_MINUTES = 15
 
@@ -551,6 +550,9 @@ export function SafeCommutePage({ stations }: { stations: Station[] }) {
                       </div>
                     )}
                   </div>}
+                  {status === 'completed' && joined && token && user && (
+                    <RateCompanions trip={trip} token={token} userId={user.id} />
+                  )}
                 </TripDetails>
               </article>
             )

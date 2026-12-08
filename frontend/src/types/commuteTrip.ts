@@ -32,3 +32,8 @@ export interface CommuteTripCreate {
   meetup_at: string
   meetup_end_at: string
 }
+
+export interface TripRating {
+  user_id: string
+  positive: boolean
+}

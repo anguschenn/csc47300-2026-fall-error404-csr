@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.profile import Profile
 from app.models.report import Report, ReportUpvote
+from app.models.trip_rating import TripRating
 from app.schemas.user_stats import UserStats
 
 MAX_TRIP_RATINGS = 45
@@ -22,7 +23,6 @@ POINTS_PER_UPVOTE = 1
 
 DAYS_FOR_FULL_ACCOUNT_AGE = 60
 
-# (tier id, minimum score), ordered by minimum ascending
 TIERS = (("new", 0), ("regular", 25), ("trusted", 50), ("pillar", 75))
 
 
@@ -41,7 +41,6 @@ def compute_trust_score(stats: UserStats) -> int:
     account_age = MAX_ACCOUNT_AGE * min(1, max(0, stats.account_age_days) / DAYS_FOR_FULL_ACCOUNT_AGE)
 
     raw = min(100, max(0, trip_ratings + reporting + account_age))
-    # Round half up, like JavaScript's Math.round (Python's round() rounds half to even).
     return math.floor(raw + 0.5)
 
 
@@ -54,7 +53,7 @@ def trust_tier(score: int) -> str:
 
 
 def get_users_stats(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, UserStats]:
-    """Stats for several users in three queries. Users without a profile are left out."""
+    """Stats for several users in four queries. Users without a profile are left out."""
     ids = set(user_ids)
     if not ids:
         return {}
@@ -62,14 +61,13 @@ def get_users_stats(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, UserSta
     now = datetime.now(timezone.utc)
     created = db.query(Profile.id, Profile.created_at).filter(Profile.id.in_(ids)).all()
 
-    # All reports count, including ones older than the 24-hour feed window.
     reports = dict(
         db.query(Report.author_id, func.count(Report.id))
         .filter(Report.author_id.in_(ids))
         .group_by(Report.author_id)
         .all()
     )
-    # Self-upvotes are blocked at the route, so every upvote here came from another rider.
+
     upvotes = dict(
         db.query(Report.author_id, func.count(ReportUpvote.user_id))
         .join(ReportUpvote, ReportUpvote.report_id == Report.id)
@@ -78,15 +76,28 @@ def get_users_stats(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, UserSta
         .all()
     )
 
+    ratings = {
+        ratee_id: (positive, negative)
+        for ratee_id, positive, negative in db.query(
+            TripRating.ratee_id,
+            func.count().filter(TripRating.positive.is_(True)),
+            func.count().filter(TripRating.positive.is_(False)),
+        )
+        .filter(TripRating.ratee_id.in_(ids))
+        .group_by(TripRating.ratee_id)
+        .all()
+    }
+
     return {
         user_id: UserStats(
             account_age_days=max(0, (now - created_at).days) if created_at else 0,
             reports_submitted=reports.get(user_id, 0),
             up_votes_received=upvotes.get(user_id, 0),
+            trip_ratings_positive=ratings.get(user_id, (0, 0))[0],
+            trip_ratings_negative=ratings.get(user_id, (0, 0))[1],
         )
         for user_id, created_at in created
     }
-
 
 def get_trust_tiers(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, str]:
     return {
