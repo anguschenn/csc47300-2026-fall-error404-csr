@@ -159,7 +159,6 @@ This project is built as a decoupled **Single Page Application (SPA)** with **Cl
 
 * **Client-Side Frontend:**
   * **Framework:** React.js + TypeScript (via Vite)
-  * **Deployment/Hosting:** Vercel
 
 * **Backend REST API:**
   * **Framework:** Python (FastAPI)
@@ -233,7 +232,6 @@ Follow these steps to run both the frontend and backend locally on your machine.
    python -m app.scripts.setup_storage          # avatar storage bucket
    python -m app.scripts.setup_safe_commute     # SafeCommute trips, groups, chat and ratings
    python -m app.scripts.setup_reports          # incident reports and upvotes
-   python -m app.scripts.seed_demo              # optional: a demo account with sample data
    ```
 
 6. Start the FastAPI development server:
