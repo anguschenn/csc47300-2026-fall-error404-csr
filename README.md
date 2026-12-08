@@ -14,7 +14,7 @@ While general mapping platforms provide static schedules, they often fail to cap
 The platform bridges real-time infrastructure feeds with grassroots rider reports:
 * **Live Transit Intelligence:** Ingests official MTA data to give riders direct access to live train arrivals, line disruptions, and station alerts.
 * **Crowdsourced Incident Feed:** Functions as a localized "Citizen for Transit," empowering commuters to report and verify real-time platform conditions, hazards, delays, and equipment outages.
-* **SafeCommute Coordination:** A community-first hub where verified riders can coordinate travel windows, find others moving along the same lines, and travel together for safer commutes.
+* **SafeCommute Coordination:** Signed-in riders can coordinate station-to-station meetups, join a commute group, and chat with their fellow riders.
 
 By uniting operational transit feeds with community-driven collaboration, MetroPulse transforms passive transit navigation into an active, connected civic network.
 
@@ -34,9 +34,9 @@ By uniting operational transit feeds with community-driven collaboration, MetroP
 * User profile badging to establish community trust and accountability across interaction boards.
 
 ### 3. "SafeCommute" Travel Coordination Hub
-* Allows riders to publish upcoming planned trips (departure station, destination corridor, and departure time window) to connect with other commuters traveling along similar paths.
-* Commuters can opt into a shared "Commute Group" to sync schedules for walking to stations or riding during late-night hours.
-* Dedicated per-trip coordination threads where group members can confirm exact meetup spots (e.g., station turnstiles or specific platform markers).
+* Signed-in riders publish and join station-to-station trips on a selected subway line.
+* Riders browse trip status, search by station, and coordinate meetups in a members-only group chat.
+* After a completed trip, riders can rate their companions. These ratings contribute to profile trust scores and the **Safe Companion** badge.
 
 ### 4. Live Station Incident & Hazard Feed
 * A community reporting system allowing riders to post immediate updates regarding platform conditions, unexpected delays, broken turnstiles, or safety concerns.
@@ -94,35 +94,17 @@ All live data in this feature is fetched in the browser straight from public MTA
   - Users can control Profile Visibility 
 
 ### 3. "SafeCommute" Travel Coordination Hub
-- SafeCommute is a peer-coordination feature that helps commuters feel safer and more connected during transit. Most transit safety risk is concentrated in a few predictable moments, such as walking from a station to home, waiting alone on a platform late at night, or riding a mostly empty car. SafeCommute targets exactly those higher-risk travel windows by making it easy to either find and team up with a compatible commuter or have a trusted contact passively track the trip. Rather than functioning as a ride-share or dating-adjacent "meet strangers" app, SafeCommute is built around the safety-first use case of helping people who are already traveling a similar route at the same time find each other, so they can walk together, wait together, or simply know someone nearby is aware of their trip. For example, people in the same apartment building can coordinate a trip back together to create a safe, social environment that improves their commuting experience. Also, by transitioning relationships from strangers to acquaintances, people will be more willing to act as a good Samaritan rather than a bystander. 
-- Two smaller mechanisms drive this SafeCommute Travel Coordination Hub
-  - **Trip Publishing:** a way to broadcast "I'm heading this way, around this time." 
-  - **Commute Groups:** a more persistent, opt-in circle (coworkers, neighbors, classmates, friends) who regularly sync on shared legs of a commute.
-- **Trip Publishing & Matching**
-  - Trip creation: Rider specifies departure station, destination corridor (not necessarily exact address, corridor/neighborhood level for privacy), and a departure time window (e.g., "10:15–10:30 PM").
-  - Route corridor matching: System matches riders whose stated paths overlap for a meaningful segment (e.g., same line, same set of stops), not just identical start/end points.
-  - Time window overlap: Matching accounts for flexible windows so riders don't need exact synchronization, e.g., "leaving between 10 and 10:30" matches others in that range.
-  - Trip visibility controls: Riders choose whether their published trip is visible to: everyone nearby, verified users only, or their existing Commute Group only.
-  - One-tap "I'll wait for you" / "Let's ride together" response: Matched riders can signal intent to pair up without a lengthy chat exchange. 
-  - In-app lightweight chat: Minimal messaging scoped only to trip coordination (e.g., "meet at the north entrance"), with no persistent DM history beyond the trip.
-  - Auto-expiring posts: Published trips disappear automatically after the time window passes, so there's no stale data or lingering visibility.
-- **Commute Groups**
-  - Group creation & invites: Users form recurring groups (e.g., "Night Shift Crew," "Campus Commuters") via an invite link, ideal for coworkers, classmates, or neighbors with overlapping schedules.
-  - Recurring schedule sync: Members can set standing commute patterns (e.g., "M–F, 6:45 AM from Elm St. Station") so the group can see at a glance who's likely traveling when.
-  - Live "on my way" status: Group members can broadcast real-time status (walking to station, on train, arrived) visible only within the group.
-  - Group-only trip visibility: Trips can be restricted to the group rather than the general public, for users who prefer coordinating only with known contacts.
-  - Passive tracking/check-in: A member can share live location with the group (or a designated few) for the duration of a trip without requiring anyone to actively "join" the commute.
-- **Safety & Trust Layer**
-  - Identity verification tiers: Optional verification (phone number, ID, employer/school email) with visible trust badges, since riders may want to filter matches by verification level.
-  - Ratings/feedback after shared trips: Lightweight post-trip confirmation ("Did you make it safely?" / thumbs-up on the co-commuter) to build a reputation signal over time without turning into a full social rating system.
-  - Panic/alert button: Quick-access alert during an active shared or tracked trip that notifies the paired commuter, group, or emergency contact.
-  - Block & report tools: Standard safety tooling to block a user or report a bad interaction, feeding into account-level trust scoring.
-  - Geofenced safe zones: Stations, well-lit meeting points, or "safe waiting spots" can be flagged on the map as recommended meeting locations.
-- **Notifications & Logistics**
-  - Smart alerts: Push notifications when a compatible trip is published nearby, when a group member starts a commute, or when a matched partner is running late.
-  - ETA sharing: Live ETA updates shared with matched riders or group members, similar to ride-share tracking.
-  - Trusted contact auto-share: Option to auto-forward trip details (route, time, matched companion if any) to a designated trusted contact outside the app, no separate action required each trip.
-  - Delay/disruption sync: If transit delays affect the route, matched riders/group members are notified together so plans can adjust in real time.
+
+- **Access and navigation:** Sign in and open **SafeCommute** in the movable map menu. The **Trips** and **Chats** tabs share the overlay, which can be moved, resized, or minimized while the map stays underneath.
+- **Plan a trip:** Pick a subway line, two different stations served by that line, and a future meetup window. Changing the line clears both station choices. The API checks the stations and times, and the creator automatically joins the group. The form uses the device’s time zone and trip cards display New York time.
+- **Browse trips:** Cards show the line, route, meetup window, status, creator, and rider list. Select **Upcoming**, **Meeting now**, **Completed**, or **Cancelled**. Combine the train line filter with **Search Trips**, which matches departure and destination station names or IDs, and **My trips**, which includes trips you created or joined. Use **Refresh trips** for an immediate update or let the feed refresh every 15 seconds.
+- **Manage the group:** Signed-in riders can join or leave upcoming trips and trips that are meeting now. Creators can edit upcoming trips while keeping their riders, or cancel an upcoming or meeting-now trip after confirming. Leaving also asks for confirmation. The final rider sees a separate warning, and confirming their departure cancels the trip automatically. Manual cancellation keeps the roster. Completed and cancelled trips stay visible in their respective tabs.
+- **Group chat:** **Chats** shows upcoming and meeting-now trips you’ve joined as selectable cards. **Search Chats** matches stations, train lines, status, creators, and rider names. Select a card to open its conversation. Later joiners can read the earlier messages, and the open chat refreshes every five seconds. Messages are plain text, up to 1,000 characters. Leaving revokes chat access, and completed or cancelled trips leave the Chats tab.
+- **Post-trip ratings:** On a completed trip, riders can give each companion a thumbs-up or thumbs-down and update their choice. Only participants can rate one another, with one rating per companion per trip. Received ratings contribute to the profile trust score. The **Safe Companion** badge requires at least three received ratings, all positive.
+
+See the [SafeCommute setup guide](backend/SAFE_COMMUTE.md) for database setup. The setup script provisions trips, memberships, messages, and ratings.
+
+The original roadmap also proposed route-overlap matching, recurring groups and invites, trip visibility controls, location and ETA sharing, trusted-contact check-ins, verification tiers, safety alerts, rider blocking and reporting, marked waiting spots, and push notifications.
 
 ### 4. Live Station Incident & Hazard Feed
 **Overview:** A crowdsourced transit monitoring system that enables verified commuters to report, filter, and track hyper-local platform conditions, accessibility outages, and route disruptions in real time.
