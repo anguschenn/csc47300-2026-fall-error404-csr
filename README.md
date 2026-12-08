@@ -162,7 +162,6 @@ This project is built as a decoupled **Single Page Application (SPA)** with **Cl
 
 * **Backend REST API:**
   * **Framework:** Python (FastAPI)
-  * **Deployment/Hosting:** Render
 
 * **Database, Auth & Storage (Supabase):**
   * **Database:** Cloud PostgreSQL
